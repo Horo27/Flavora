@@ -40,7 +40,7 @@ const INGREDIENTS: [string, boolean, number | null, number | null][] = [
   ['smântână', false, 1, null], ['iaurt', false, 1.03, null], ['brânză telemea', false, null, null], ['cașcaval', false, null, null],
   ['mozzarella', false, null, 125], ['parmezan', false, null, null], ['brânză de vaci', false, null, null], ['frișcă', false, 1, null],
   ['roșii', false, null, 120], ['roșii din conservă', false, 1.05, null], ['pastă de roșii', false, 1.1, null], ['ceapă', false, null, 110],
-  ['ceapă verde', false, null, 15], ['usturoi', false, null, 5], ['cartofi', false, null, 170], ['morcovi', false, null, 70],
+  ['ceapă verde', false, null, 15], ['usturoi', true, null, 5], ['cartofi', false, null, 170], ['morcovi', false, null, 70],
   ['ardei gras', false, null, 150], ['ardei iute', false, null, 10], ['castraveți', false, null, 200], ['dovlecel', false, null, 250],
   ['vinete', false, null, 300], ['varză', false, null, null], ['conopidă', false, null, null], ['broccoli', false, null, null],
   ['spanac', false, null, null], ['ciuperci', false, null, 20], ['mazăre', false, 0.6, null], ['fasole boabe', false, 0.8, null],
@@ -87,15 +87,15 @@ const RECIPES: SeedRecipe[] = [
   {
     author: 'ana',
     title: 'Shakshuka',
-    description: 'Ouă înăbușite în sos de roșii și ardei. Gata în 25 de minute, dintr-o singură tigaie.',
+    description: 'Ouă înăbușite în sos de roșii. Gata în 25 de minute, dintr-o singură tigaie.',
     category: 'Mic dejun', servings: 4, prepMinutes: 25, difficulty: 'EASY', techniques: ['Înăbușire', 'Sotare'],
     ingredients: [
       ['ouă', 6, 'PIECE'], ['roșii', 4, 'PIECE', 'tăiate cubulețe'], ['ceapă', 1, 'PIECE', 'tocată'],
-      ['ardei gras', 1, 'PIECE'], ['usturoi', 2, 'PIECE'], ['brânză telemea', 100, 'G', 'sfărâmată'],
+      ['usturoi', 2, 'PIECE'], ['brânză telemea', 100, 'G', 'sfărâmată'],
       ['boia dulce', 1, 'TSP'], ['ulei de măsline', 2, 'TBSP'], ['sare', null, 'TO_TASTE'], ['piper', null, 'TO_TASTE'],
     ],
     steps: [
-      'Încinge uleiul într-o tigaie largă și călește ceapa și ardeiul 5 minute, până se înmoaie.',
+      'Încinge uleiul într-o tigaie largă și călește ceapa 5 minute, până se înmoaie.',
       'Adaugă usturoiul și boiaua și amestecă 30 de secunde.',
       'Pune roșiile, sare și piper, apoi lasă sosul să scadă 8–10 minute.',
       'Fă 6 adâncituri în sos și sparge câte un ou în fiecare.',

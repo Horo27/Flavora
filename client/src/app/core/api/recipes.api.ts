@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import type { Difficulty, Paginated, RecipeDetail, RecipeInput, RecipeSort, RecipeSummary } from './models';
+import type { Difficulty, FridgeRecipe, Paginated, RecipeDetail, RecipeInput, RecipeSort, RecipeSummary } from './models';
 
 export interface RecipeQuery {
   q?: string;
@@ -15,17 +15,37 @@ export interface RecipeQuery {
   pageSize?: number;
 }
 
+export interface FridgeQuery {
+  ids: number[];
+  categoryId?: number;
+  difficulty?: Difficulty;
+  maxMinutes?: number;
+  page?: number;
+  pageSize?: number;
+}
+
+/** Parametrii goi (undefined, null, '') nu se trimit. */
+function toParams(query: object) {
+  let params = new HttpParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== null && value !== '') params = params.set(key, String(value));
+  }
+  return params;
+}
+
 @Injectable({ providedIn: 'root' })
 export class RecipesApi {
   private readonly http = inject(HttpClient);
   private readonly base = '/api/v1/recipes';
 
   list(query: RecipeQuery = {}) {
-    let params = new HttpParams();
-    for (const [key, value] of Object.entries(query)) {
-      if (value !== undefined && value !== null && value !== '') params = params.set(key, String(value));
-    }
-    return this.http.get<Paginated<RecipeSummary>>(this.base, { params });
+    return this.http.get<Paginated<RecipeSummary>>(this.base, { params: toParams(query) });
+  }
+
+  /** „Ce am în frigider” (U3): rețetele ordonate după câte ingrediente lipsesc. */
+  byIngredients({ ids, ...filters }: FridgeQuery) {
+    const params = toParams({ ...filters, ids: ids.join(',') });
+    return this.http.get<Paginated<FridgeRecipe>>(`${this.base}/by-ingredients`, { params });
   }
 
   get(id: string, shareToken?: string) {

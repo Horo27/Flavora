@@ -28,6 +28,8 @@ import { DIFFICULTY_LABELS, formatMinutes } from './labels';
           <span><mat-icon inline>soup_kitchen</mat-icon> {{ r.cookedCount }}</span>
         </p>
         <p class="author">de {{ r.author.displayName }}</p>
+        <!-- conținut suplimentar, ex. ingredientele lipsă în „Ce am în frigider” -->
+        <ng-content />
       </div>
     </a>
   `,

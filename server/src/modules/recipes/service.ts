@@ -4,11 +4,20 @@ import { prisma } from '../../lib/prisma.js';
 import { slugify } from '../../lib/slug.js';
 import { storage } from '../../lib/storage/index.js';
 import type { Paginated } from '../../lib/pagination.js';
-import type { Prisma } from '../../generated/prisma/client.js';
+import { Prisma } from '../../generated/prisma/client.js';
 import type { AuthUser } from '../../middleware/auth.js';
 import type { z } from 'zod';
-import type { CreateRecipeInput, ListRecipesQuery, UpdateRecipeInput } from './schemas.js';
-import { recipeDetailInclude, recipeSummaryInclude, toRecipeDetail, toRecipeSummary, type RecipeSummary } from './serializers.js';
+import type { ByIngredientsQuery, CreateRecipeInput, ListRecipesQuery, UpdateRecipeInput } from './schemas.js';
+import {
+  recipeDetailInclude,
+  recipeSummaryInclude,
+  toFridgeRecipe,
+  toRecipeDetail,
+  toRecipeSummary,
+  type FridgeRecipe,
+  type MissingIngredient,
+  type RecipeSummary,
+} from './serializers.js';
 
 export const MAX_IMAGES_PER_RECIPE = 6;
 
@@ -155,6 +164,75 @@ export async function listRecipes(
     }),
   ]);
   return { items: rows.map(toRecipeSummary), page: query.page, pageSize: query.pageSize, total };
+}
+
+/**
+ * „Ce am în frigider” (U3): rețetele publice care folosesc cel puțin unul dintre ingredientele alese,
+ * ordonate după câte ingrediente lipsesc, apoi după cât de des au fost gătite. Ingredientele de bază
+ * (`isStaple`: sare, piper, ulei…) se consideră existente și nu apar în `missing`.
+ */
+export async function listByIngredients(query: z.infer<typeof ByIngredientsQuery>): Promise<Paginated<FridgeRecipe>> {
+  const { ids: selected, page, pageSize } = query;
+  const selectedIds = Prisma.join(selected);
+
+  const conditions = [Prisma.sql`r.status = 'VISIBLE'`, Prisma.sql`r.visibility = 'PUBLIC'`];
+  if (query.categoryId) conditions.push(Prisma.sql`r."categoryId" = ${query.categoryId}`);
+  // Fără cast explicit, PostgreSQL dă „operator does not exist: "Difficulty" = text”
+  if (query.difficulty) conditions.push(Prisma.sql`r.difficulty = ${query.difficulty}::"Difficulty"`);
+  if (query.maxMinutes) conditions.push(Prisma.sql`r."prepMinutes" <= ${query.maxMinutes}`);
+
+  // O rețetă intră doar dacă folosește cel puțin un ingredient ales; altfel ar apărea orice rețetă cu sare
+  const scored = Prisma.sql`
+    SELECT r.id, r."cookedCount", r."createdAt",
+           COUNT(*) FILTER (WHERE NOT (ri."ingredientId" IN (${selectedIds}) OR i."isStaple"))::int AS "missingCount"
+    FROM "Recipe" r
+    JOIN "RecipeIngredient" ri ON ri."recipeId" = r.id
+    JOIN "Ingredient" i ON i.id = ri."ingredientId"
+    WHERE ${Prisma.join(conditions, ' AND ')}
+      AND EXISTS (SELECT 1 FROM "RecipeIngredient" s WHERE s."recipeId" = r.id AND s."ingredientId" IN (${selectedIds}))
+    GROUP BY r.id`;
+
+  const ranked = await prisma.$queryRaw<{ id: string; missingCount: number; total: number }[]>`
+    WITH scored AS (${scored})
+    SELECT id, "missingCount", COUNT(*) OVER()::int AS total
+    FROM scored
+    ORDER BY "missingCount" ASC, "cookedCount" DESC, "createdAt" DESC, id
+    LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`;
+
+  if (!ranked.length) {
+    // Pe o pagină de după ultima, COUNT(*) OVER() nu are niciun rând din care să fie citit
+    const total =
+      page === 1
+        ? 0
+        : (await prisma.$queryRaw<{ total: number }[]>`WITH scored AS (${scored}) SELECT COUNT(*)::int AS total FROM scored`)[0]
+            .total;
+    return { items: [], page, pageSize, total };
+  }
+
+  const ids = ranked.map((r) => r.id);
+  const [recipes, missingRows] = await Promise.all([
+    prisma.recipe.findMany({ where: { id: { in: ids } }, include: recipeSummaryInclude }),
+    prisma.recipeIngredient.findMany({
+      where: { recipeId: { in: ids }, ingredientId: { notIn: selected }, ingredient: { isStaple: false } },
+      select: { recipeId: true, ingredient: { select: { id: true, name: true } } },
+      orderBy: { position: 'asc' },
+    }),
+  ]);
+
+  const byId = new Map(recipes.map((r) => [r.id, r]));
+  const missingByRecipe = new Map<string, MissingIngredient[]>();
+  for (const { recipeId, ingredient } of missingRows) {
+    const list = missingByRecipe.get(recipeId) ?? [];
+    list.push(ingredient);
+    missingByRecipe.set(recipeId, list);
+  }
+
+  // Păstrăm ordinea din SQL; findMany nu o garantează
+  const items = ranked.flatMap(({ id, missingCount }) => {
+    const recipe = byId.get(id);
+    return recipe ? [toFridgeRecipe(recipe, missingCount, missingByRecipe.get(id) ?? [])] : [];
+  });
+  return { items, page, pageSize, total: ranked[0].total };
 }
 
 export async function addImage(recipeId: string, user: AuthUser, file: { buffer: Buffer; mimetype: string }) {

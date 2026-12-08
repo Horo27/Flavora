@@ -46,16 +46,46 @@ export const UpdateRecipeBody = z
 export type CreateRecipeInput = z.infer<typeof CreateRecipeBody>;
 export type UpdateRecipeInput = z.infer<typeof UpdateRecipeBody>;
 
-// Căutarea avansată (după ingrediente) se adaugă în Sprint 2 (U3).
-export const ListRecipesQuery = PaginationQuery.extend({
-  q: z.string().trim().max(100).optional(),
+// Filtrele comune pentru căutarea după titlu și pentru „Ce am în frigider”
+const recipeFilters = {
   categoryId: z.coerce.number().int().positive().optional(),
-  techniqueId: z.coerce.number().int().positive().optional(),
   difficulty: z.enum(DIFFICULTIES).optional(),
   maxMinutes: z.coerce.number().int().positive().optional(),
+};
+
+export const ListRecipesQuery = PaginationQuery.extend({
+  ...recipeFilters,
+  q: z.string().trim().max(100).optional(),
+  techniqueId: z.coerce.number().int().positive().optional(),
   author: z.string().trim().optional(), // username
   mine: z.stringbool().optional(), // rețetele mele, inclusiv private/nelistate
   sort: z.enum(['new', 'popular', 'cooked']).default('new'),
 });
+
+export const MAX_FRIDGE_INGREDIENTS = 30;
+const MAX_INT = 2_147_483_647; // Ingredient.id este Int (int4)
+
+/** „1,2,3” → [1, 2, 3]: întregi pozitivi, fără duplicate, între 1 și MAX_FRIDGE_INGREDIENTS. */
+export const IngredientIdList = z
+  .string({
+    error: (iss) =>
+      iss.input === undefined ? 'Alege cel puțin un ingredient' : 'Ingredientele se trimit ca listă de id-uri separate prin virgulă',
+  })
+  .transform((raw, ctx) => {
+    const fail = (message: string) => {
+      ctx.addIssue({ code: 'custom', message });
+      return z.NEVER;
+    };
+    if (!raw.trim()) return fail('Alege cel puțin un ingredient');
+    const parts = raw.split(',').map((p) => p.trim());
+    if (parts.length > MAX_FRIDGE_INGREDIENTS) return fail(`Poți alege cel mult ${MAX_FRIDGE_INGREDIENTS} de ingrediente`);
+    if (!parts.every((p) => /^\d+$/.test(p))) return fail('Ingredientele se trimit ca listă de id-uri separate prin virgulă');
+    const ids = parts.map(Number);
+    if (ids.some((id) => id < 1 || id > MAX_INT)) return fail('Ingredient inexistent');
+    if (new Set(ids).size !== ids.length) return fail('Un ingredient apare de două ori');
+    return ids;
+  });
+
+export const ByIngredientsQuery = PaginationQuery.extend({ ...recipeFilters, ids: IngredientIdList });
 
 export const GetRecipeQuery = z.object({ share: z.string().optional() });
