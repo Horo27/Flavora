@@ -34,6 +34,18 @@ export const UNIT_LABELS: Record<Unit, string> = {
 export const UNITS = Object.keys(UNIT_LABELS) as Unit[];
 export const UNITS_WITHOUT_QUANTITY: Unit[] = ['TO_TASTE', 'PINCH'];
 
+/** În română, numerele întregi terminate în 00 sau în 20–99 cer „de”: „20 de linguri”, „101 linguri”. */
+export function needsDe(n: number): boolean {
+  if (!Number.isInteger(n) || n === 0) return false;
+  const lastTwo = Math.abs(n) % 100;
+  return lastTwo === 0 || lastTwo >= 20;
+}
+
+/** „1 porție”, „4 porții”, „20 de porții”. */
+export function countText(n: number, one: string, many: string): string {
+  return n === 1 ? `1 ${one}` : `${n} ${needsDe(n) ? 'de ' : ''}${many}`;
+}
+
 const MAX_MISSING_NAMES = 4;
 
 /** „Ai toate ingredientele” · „Îți lipsește: ardei gras” · „Îți lipsesc 2: ardei gras, usturoi” (U3). */
