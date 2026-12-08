@@ -88,6 +88,10 @@ describe('Rețete – publicare, editare, ștergere (U2)', () => {
     expect(res.body.recipe.title).toBe('Supă îmbunătățită');
     expect(res.body.recipe.steps).toEqual([{ position: 1, text: 'Pas nou unic' }]);
     expect(res.body.recipe.ingredients).toHaveLength(2); // neatinse
+
+    // titlul nou se găsește la căutare, și fără diacritice
+    const found = await api().get('/api/v1/recipes?q=supa%20imbunatatita').expect(200);
+    expect(found.body.items.map((r: { id: string }) => r.id)).toContain(recipe.id);
   });
 
   it('doar autorul (sau adminul) poate șterge', async () => {
@@ -133,9 +137,14 @@ describe('Rețete – vizibilitate (U18) și listare', () => {
     await api().post('/api/v1/recipes').set(bearer(token)).send(validRecipe({ title: 'Zacuscă rapidă xyz', difficulty: 'EASY', prepMinutes: 15 })).expect(201);
     await api().post('/api/v1/recipes').set(bearer(token)).send(validRecipe({ title: 'Zacuscă lentă xyz', difficulty: 'HARD', prepMinutes: 240 })).expect(201);
 
-    // TODO Sprint 2 (U3): căutare fără diacritice („zacusca”), cu extensia unaccent din PostgreSQL
     const byTitle = await api().get('/api/v1/recipes?q=zacuscă').expect(200);
     expect(byTitle.body.total).toBe(2);
+
+    // fără diacritice, cu majuscule și cu mai multe cuvinte (U3)
+    for (const q of ['zacusca', 'ZACUSCA RAPIDA', 'zacusca  rapida xyz']) {
+      const res = await api().get(`/api/v1/recipes?q=${encodeURIComponent(q)}`).expect(200);
+      expect(res.body.items.map((r: { title: string }) => r.title), q).toContain('Zacuscă rapidă xyz');
+    }
 
     const easyQuick = await api().get('/api/v1/recipes?q=Zacuscă&difficulty=EASY&maxMinutes=30').expect(200);
     expect(easyQuick.body.items.map((r: { title: string }) => r.title)).toEqual(['Zacuscă rapidă xyz']);

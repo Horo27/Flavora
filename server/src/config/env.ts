@@ -1,8 +1,9 @@
 import { config as loadDotenv } from 'dotenv';
 import { z } from 'zod';
 
-// În teste se încarcă .env.test (vezi vitest.config.ts); altfel .env
-loadDotenv({ path: process.env.NODE_ENV === 'test' ? '.env.test' : '.env', quiet: true });
+// În teste se încarcă .env.test (vezi vitest.config.ts); altfel .env.
+// .env.test.local (ignorat de git) are prioritate, ex. dacă portul 5432 e ocupat local.
+loadDotenv({ path: process.env.NODE_ENV === 'test' ? ['.env.test.local', '.env.test'] : '.env', quiet: true });
 
 const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),

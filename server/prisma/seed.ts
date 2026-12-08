@@ -261,6 +261,7 @@ async function main() {
       data: {
         authorId,
         title: r.title,
+        searchTitle: slugify(r.title),
         description: r.description,
         categoryId: categories[r.category],
         servings: r.servings,

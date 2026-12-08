@@ -248,6 +248,8 @@ model Recipe {
   authorId    String
   categoryId  Int
   title       String
+  // slugify(title): „ciorba-radauteana”. Căutarea după titlu fără diacritice (U3); se scrie odată cu title
+  searchTitle String
   description String?
   servings    Int
   prepMinutes Int
