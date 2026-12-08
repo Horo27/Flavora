@@ -1,4 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
@@ -7,14 +7,18 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
-import type { RecipeIngredient } from '../../core/api/models';
 import { RecipesApi } from '../../core/api/recipes.api';
 import { apiErrorMessage } from '../../shared/errors';
-import { DIFFICULTY_LABELS, formatMinutes, UNIT_LABELS } from '../../shared/labels';
+import { countText, DIFFICULTY_LABELS, formatMinutes } from '../../shared/labels';
+import { equivalent, formatAmount, scaleQuantity } from '../../shared/units';
+
+const MIN_SERVINGS = 1;
+const MAX_SERVINGS = 50; // ca în server (CreateRecipeBody.servings)
 
 /**
- * Pagina rețetei. Urmează în sprinturile viitoare: scalarea porțiilor și unitățile uzuale (U4),
- * tabul „Am gătit-o” (U9), tabul „Ajutor” cu sfatul util fixat sus (U10, U11), modul pas cu pas (U5).
+ * Pagina rețetei, cu selectorul de porții și cantitățile în unități uzuale și metrice (U4, CS5).
+ * Urmează în sprinturile viitoare: tabul „Am gătit-o” (U9), tabul „Ajutor” cu sfatul util fixat sus
+ * (U10, U11), modul pas cu pas (U5).
  */
 @Component({
   selector: 'app-recipe-detail-page',
@@ -49,7 +53,6 @@ import { DIFFICULTY_LABELS, formatMinutes, UNIT_LABELS } from '../../shared/labe
       <div class="facts">
         <span><mat-icon>schedule</mat-icon>{{ minutes(r.prepMinutes) }}</span>
         <span><mat-icon>signal_cellular_alt</mat-icon>{{ difficulty[r.difficulty] }}</span>
-        <span><mat-icon>group</mat-icon>{{ r.servings }} porții</span>
         <span><mat-icon>soup_kitchen</mat-icon>{{ r.cookedCount }} au gătit-o</span>
       </div>
 
@@ -77,10 +80,26 @@ import { DIFFICULTY_LABELS, formatMinutes, UNIT_LABELS } from '../../shared/labe
       <div class="columns">
         <section>
           <h2>Ingrediente</h2>
+          <div class="servings">
+            <button mat-icon-button (click)="setServings(servings() - 1)" [disabled]="servings() <= minServings" aria-label="Mai puține porții">
+              <mat-icon>remove</mat-icon>
+            </button>
+            <span class="count" aria-live="polite">{{ servingsText(servings()) }}</span>
+            <button mat-icon-button (click)="setServings(servings() + 1)" [disabled]="servings() >= maxServings" aria-label="Mai multe porții">
+              <mat-icon>add</mat-icon>
+            </button>
+          </div>
+          @if (servings() !== r.servings) {
+            <button mat-button class="reset" (click)="setServings(r.servings)">Revino la {{ servingsText(r.servings) }}</button>
+          }
           <ul class="ingredients">
-            @for (i of r.ingredients; track i.ingredientId) {
+            @for (i of ingredients(); track i.ingredientId) {
               <li>
-                <strong>{{ amount(i) }}</strong> {{ i.name }}
+                <strong>{{ i.amount }}</strong>
+                @if (i.equivalent) {
+                  <span class="muted"> ({{ i.equivalent }})</span>
+                }
+                {{ i.name }}
                 @if (i.note) {
                   <span class="muted">, {{ i.note }}</span>
                 }
@@ -108,7 +127,11 @@ import { DIFFICULTY_LABELS, formatMinutes, UNIT_LABELS } from '../../shared/labe
     .danger { color: var(--mat-sys-error); }
     .description { font: var(--mat-sys-body-large); white-space: pre-line; }
     .columns { display: grid; grid-template-columns: minmax(240px, 1fr) 2fr; gap: 32px; }
-    .ingredients { list-style: none; padding: 0; margin: 0; }
+    .servings { display: inline-flex; align-items: center; gap: 4px; padding: 2px; border-radius: 999px; background: var(--mat-sys-surface-container); }
+    .servings button { --mat-icon-button-state-layer-size: 44px; } /* ținte de atingere de cel puțin 44 px pe telefon (Q2) */
+    .servings .count { min-width: 6.5em; text-align: center; font: var(--mat-sys-title-medium); }
+    .reset { display: block; margin-top: 4px; }
+    .ingredients { list-style: none; padding: 0; margin: 8px 0 0; }
     .ingredients li { padding: 10px 0; border-bottom: 1px solid var(--mat-sys-outline-variant); font-size: 1.1rem; }
     .steps { padding-left: 24px; margin: 0; }
     .steps li { margin-bottom: 16px; font-size: 1.15rem; line-height: 1.6; }
@@ -126,6 +149,9 @@ export class RecipeDetailPage {
 
   protected readonly difficulty = DIFFICULTY_LABELS;
   protected readonly minutes = formatMinutes;
+  protected readonly minServings = MIN_SERVINGS;
+  protected readonly maxServings = MAX_SERVINGS;
+  protected readonly servingsText = (n: number) => countText(n, 'porție', 'porții');
 
   protected readonly recipe = rxResource({
     params: () => ({ id: this.id(), share: this.share() }),
@@ -139,11 +165,21 @@ export class RecipeDetailPage {
     return r.visibility === 'UNLISTED' && r.shareToken ? `${base}?share=${r.shareToken}` : base;
   });
 
-  protected amount(i: RecipeIngredient): string {
-    const unit = UNIT_LABELS[i.unit];
-    if (i.quantity == null) return unit;
-    const q = Number.isInteger(i.quantity) ? i.quantity : i.quantity.toFixed(1).replace('.', ',');
-    return `${q} ${unit}`;
+  /** Porțiile alese; revin la cele ale rețetei când se încarcă altă rețetă. */
+  protected readonly servings = linkedSignal(() => (this.recipe.hasValue() ? this.recipe.value().servings : MIN_SERVINGS));
+
+  /** Cantitățile recalculate pentru porțiile alese (U4), doar în client. */
+  protected readonly ingredients = computed(() => {
+    if (!this.recipe.hasValue()) return [];
+    const r = this.recipe.value();
+    return r.ingredients.map((i) => {
+      const quantity = scaleQuantity(i.quantity, r.servings, this.servings());
+      return { ...i, amount: formatAmount(quantity, i.unit), equivalent: equivalent(quantity, i.unit, i) };
+    });
+  });
+
+  protected setServings(n: number) {
+    this.servings.set(Math.min(MAX_SERVINGS, Math.max(MIN_SERVINGS, n)));
   }
 
   protected async copy(link: string) {
