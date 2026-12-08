@@ -20,4 +20,10 @@ export class TaxonomyApi {
     const params = new HttpParams().set('q', q).set('limit', limit);
     return this.http.get<{ items: Ingredient[] }>('/api/v1/ingredients', { params }).pipe(map((r) => r.items));
   }
+
+  /** Ingredientele cu aceste id-uri, în ordinea numelui (ex. cele din linkul „Ce am în frigider”). */
+  ingredientsByIds(ids: number[]) {
+    const params = new HttpParams().set('ids', ids.join(','));
+    return this.http.get<{ items: Ingredient[] }>('/api/v1/ingredients', { params }).pipe(map((r) => r.items));
+  }
 }

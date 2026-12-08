@@ -78,6 +78,12 @@ export interface RecipeSummary {
   createdAt: string;
 }
 
+/** Rezultat „Ce am în frigider” (U3); `missing` nu conține ingredientele de bază (`isStaple`). */
+export interface FridgeRecipe extends RecipeSummary {
+  missingCount: number;
+  missing: { id: number; name: string }[];
+}
+
 export interface RecipeIngredient {
   ingredientId: number;
   name: string;

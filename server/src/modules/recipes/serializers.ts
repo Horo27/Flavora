@@ -41,6 +41,14 @@ export function toRecipeSummary(r: SummaryRow) {
 }
 export type RecipeSummary = ReturnType<typeof toRecipeSummary>;
 
+/** Rezultat „Ce am în frigider” (U3): `missing` exclude ingredientele de bază (isStaple). */
+export type MissingIngredient = { id: number; name: string };
+export type FridgeRecipe = RecipeSummary & { missingCount: number; missing: MissingIngredient[] };
+
+export function toFridgeRecipe(r: SummaryRow, missingCount: number, missing: MissingIngredient[]): FridgeRecipe {
+  return { ...toRecipeSummary(r), missingCount, missing };
+}
+
 export function toRecipeDetail(r: DetailRow, viewerId?: string) {
   const isAuthor = viewerId === r.authorId;
   return {
