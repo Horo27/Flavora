@@ -5,7 +5,8 @@ import pg from 'pg';
 
 /** Aplică migrațiile pe baza de test, o golește și rulează seed-ul. */
 export default async function setup() {
-  const testEnv = config({ path: '.env.test', quiet: true }).parsed ?? {};
+  // .env.test.local (ignorat de git) are prioritate față de .env.test, ca în src/config/env.ts
+  const testEnv = config({ path: ['.env.test.local', '.env.test'], quiet: true }).parsed ?? {};
   const url = testEnv.DATABASE_URL ?? '';
   const dbName = new URL(url).pathname.slice(1);
   if (!dbName.endsWith('_test')) throw new Error(`Refuz să golesc baza de date „${dbName}”: nu se termină în _test`);

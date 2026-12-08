@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { badRequest, forbidden, notFound } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
+import { slugify } from '../../lib/slug.js';
 import { storage } from '../../lib/storage/index.js';
 import type { Paginated } from '../../lib/pagination.js';
 import type { Prisma } from '../../generated/prisma/client.js';
@@ -47,6 +48,7 @@ export async function createRecipe(authorId: string, input: CreateRecipeInput) {
     data: {
       authorId,
       title: input.title,
+      searchTitle: slugify(input.title),
       description: input.description ?? null,
       categoryId: input.categoryId,
       servings: input.servings,
@@ -78,6 +80,7 @@ export async function updateRecipe(recipeId: string, user: AuthUser, input: Upda
   const { ingredients, steps, techniqueIds, visibility, ...scalar } = input;
 
   const data: Prisma.RecipeUpdateInput = { ...scalar };
+  if (scalar.title !== undefined) data.searchTitle = slugify(scalar.title);
   if (scalar.categoryId !== undefined) {
     delete (data as { categoryId?: number }).categoryId;
     data.category = { connect: { id: scalar.categoryId } };
@@ -132,7 +135,9 @@ export async function listRecipes(
   const where: Prisma.RecipeWhereInput = query.mine
     ? { authorId: viewer!.id, status: { not: 'DELETED' } }
     : { status: 'VISIBLE', visibility: 'PUBLIC' };
-  if (query.q) where.title = { contains: query.q, mode: 'insensitive' };
+  // Comparăm forma fără diacritice și fără majuscule: „zacusca” și „ZACUSCĂ” găsesc „Zacuscă”
+  const searchKey = query.q ? slugify(query.q) : '';
+  if (searchKey) where.searchTitle = { contains: searchKey };
   if (query.categoryId) where.categoryId = query.categoryId;
   if (query.difficulty) where.difficulty = query.difficulty;
   if (query.maxMinutes) where.prepMinutes = { lte: query.maxMinutes };

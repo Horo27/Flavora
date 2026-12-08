@@ -2,7 +2,7 @@
 
 > **Citește asta înainte să începi o sesiune de lucru.** Actualizează documentul la finalul fiecărei sesiuni: tabelul de cerințe, jurnalul și secțiunea „Următorii pași”.
 
-Ultima actualizare: **2026-12-08**. Sprint 0 (fundație) și Sprint 1 (conturi și rețete) sunt terminate. Urmează **Sprint 2 – Descoperire**.
+Ultima actualizare: **2026-12-08**. Sprint 0 (fundație) și Sprint 1 (conturi și rețete) sunt terminate. **Sprint 2 – Descoperire** e în lucru: căutarea fără diacritice e gata.
 
 ---
 
@@ -27,7 +27,7 @@ cd client && npm i && npm start
 
 Conturile demo: `admin`, `cristina`, `ana`, `ioana`, `andrei`, `mihai`, toate cu parola `Flavora2026`.
 
-Verificare rapidă: `cd server && npm test` (21 de teste) și `cd client && npx ng test --watch=false` (4 teste).
+Verificare rapidă: `cd server && npm test` (21 de teste; dacă portul 5432 e ocupat la tine, pune `DATABASE_URL` cu portul tău în `server/.env.test.local`, ignorat de git) și `cd client && npx ng test --watch=false` (4 teste).
 
 ## 3. Stare pe cerințe
 
@@ -39,7 +39,7 @@ Legendă: ✅ gata (cu teste) · 🟡 parțial · ⬜ neînceput. „Etapa” vi
 |---|---|---|---|---|---|
 | U1 | Cont, profil, ștergerea contului | 1 | 1 | ✅ | `server/src/modules/auth`, `users`; `client/.../features/auth`, `profile/settings-page.ts`. Vârsta ≥ 16 și consimțământ GDPR la înregistrare; la ștergere, contul este anonimizat și datele șterse |
 | U2 | Publicarea, editarea și ștergerea rețetelor | 1 | 1 | ✅ | `server/src/modules/recipes`; `client/.../features/recipes/recipe-form-page.*`. Până la 6 fotografii, ștergerea este logică (`status = DELETED`) |
-| U3 | Căutare, filtrare, sortare | 1 | 2 | 🟡 | **Gata:** căutare după titlu, filtre după categorie, dificultate, timp și tehnică, sortare noi/populare/gătite (`GET /recipes`, `search-page.ts`). **Lipsă:** „Ce am în frigider” (căutare după ingrediente, cu ingredientele de bază considerate existente și sortare după numărul de ingrediente lipsă, Q6) și căutarea fără diacritice |
+| U3 | Căutare, filtrare, sortare | 1 | 2 | 🟡 | **Gata:** căutare după titlu, cu sau fără diacritice (`Recipe.searchTitle`), filtre după categorie, dificultate, timp și tehnică, sortare noi/populare/gătite (`GET /recipes`, `search-page.ts`). **Lipsă:** „Ce am în frigider” (căutare după ingrediente, cu ingredientele de bază considerate existente și sortare după numărul de ingrediente lipsă, Q6) |
 | U4 | Porții și unități de măsură uzuale | 1 | 2 | ⬜ | Datele sunt pregătite: `Ingredient.gramsPerMl` și `gramsPerPiece` sunt în seed și sunt returnate de `GET /recipes/:id` |
 | U5 | Mod pas cu pas pe telefon | 2 | 5 | ⬜ | |
 | U6 | Aprecieri, comentarii, distribuire | 1 | 4 | ⬜ | Tabelele `Like` și `Comment` și contorul `Recipe.likesCount` există. Distribuirea are deja butonul „Copiază linkul” |
@@ -91,6 +91,7 @@ Legendă: ✅ gata (cu teste) · 🟡 parțial · ⬜ neînceput. „Etapa” vi
 | Data | Cine | Ce s-a făcut |
 |---|---|---|
 | 2026-12-08 | Alexandru (+ Claude Code) | Planul de implementare pe sprinturi. **Sprint 0:** monorepo, Docker Compose (db + server + client), schema Prisma completă (toate entitățile din raport), CI GitHub Actions. **Sprint 1:** autentificare (register/login/refresh/logout/me), profil, avatar, schimbarea parolei, ștergerea contului (GDPR), taxonomie, CRUD rețete cu fotografii și vizibilitate, seed cu 10 categorii, 12 tehnici, 36 de insigne, ~100 de ingrediente, 6 conturi demo și 6 rețete; client Angular cu Acasă, Caută, pagina rețetei, formularul de publicare/editare, profil, setări, login și înregistrare. 21 de teste pe server și 4 pe client |
+| 2026-12-08 | Năstase Ștefan (+ Claude Code) | Verificare vizuală pe desktop (cont, rețetă, editare, ștergere, parolă, ștergerea contului, plus vizualizarea pe telefon: OK). **U3:** căutare după titlu fără diacritice și fără majuscule (`searchTitle`), cu teste. Testele citesc acum și `server/.env.test.local`, pentru cine are portul 5432 ocupat |
 
 ## 5. Decizii de arhitectură
 
@@ -107,6 +108,7 @@ Legendă: ✅ gata (cu teste) · 🟡 parțial · ⬜ neînceput. „Etapa” vi
 | `StorageProvider`: `local` (dev) sau `cloudinary` (prod), ales prin `STORAGE_DRIVER` | Un coleg fără chei Cloudinary poate rula aplicația |
 | Punctele se țin ca registru (`PointTransaction`); `User.points` e cache | Permite retragerea punctelor (M5) și limitele lunare/zilnice |
 | `U18` (vizibilitate) implementat în Sprint 1, deși e în Etapa 2 | Costul a fost minim odată cu U2 |
+| Căutarea după titlu folosește coloana `Recipe.searchTitle` = `slugify(title)`, scrisă la creare/editare; căutarea face `contains: slugify(q)` | Merge prin Prisma, fără SQL brut, și e același mecanism ca la ingrediente (`slug`). Extensia `unaccent` e folosită doar în migrație, pentru rețetele existente. **Orice cod care scrie `title` trebuie să scrie și `searchTitle`** |
 
 ## 6. Convenții
 
@@ -142,7 +144,7 @@ Legendă: ✅ gata (cu teste) · 🟡 parțial · ⬜ neînceput. „Etapa” vi
 
 ## 7. Probleme cunoscute și note
 
-- **Interfața nu a fost verificată vizual într-un browser** în sesiunea din 2026-12-08: au fost verificate build-ul, testele, proxy-ul, cookie-urile și rutele prin HTTP. Primul lucru de făcut: parcurge manual fluxul cont nou → publicare rețetă cu poză → editare → ștergere, pe desktop și cu DevTools la lățime de telefon, și corectează ce nu arată bine.
+- **Verificarea vizuală, începută pe 2026-12-08:** pe desktop au mers contul nou, publicarea, editarea și ștergerea unei rețete, schimbarea parolei și ștergerea contului (anonimizat, rețete șterse, sesiuni închise). Probleme găsite: căutarea fără diacritice (rezolvată) și formularul de schimbare a parolei, care cere parola nouă o singură dată, fără confirmare (o greșeală de tastare te poate lăsa fără acces). Verificarea pe telefon a ieșit bine. Verificarea vizuală e încheiată.
 - În testele serverului apare un `DeprecationWarning` de la `pg` („client.query() when the client is already executing a query”). Vine din interiorul Prisma 7 (create-uri imbricate) și este inofensiv.
 - `prisma migrate reset` cere confirmare explicită când e rulat de un agent AI. Pentru oameni funcționează normal (`npm run db:reset`).
 - Imaginea Docker `prod` a serverului nu conține Prisma CLI, deci migrațiile în producție necesită un pas separat (de rezolvat în Sprint 6).
@@ -153,7 +155,7 @@ Legendă: ✅ gata (cu teste) · 🟡 parțial · ⬜ neînceput. „Etapa” vi
 
 ### Sprint 2 – Descoperire (U3, U4)
 
-1. **Căutare fără diacritice:** o migrație cu `CREATE EXTENSION IF NOT EXISTS unaccent;` și căutare cu `unaccent(lower(title)) LIKE unaccent(lower($q))` (prin `prisma.$queryRaw`, sau o coloană `searchTitle` normalizată cu `slugify` din `src/lib/slug.ts`). Testul care așteaptă rezolvarea e marcat `TODO Sprint 2` în `recipes.test.ts`.
+1. ✅ **Căutare fără diacritice:** coloana `Recipe.searchTitle` (migrația `recipe_search_title`), cu teste în `recipes.test.ts`.
 2. **„Ce am în frigider”:** `GET /recipes/by-ingredients?ids=1,2,3&difficulty=&maxMinutes=`. Ingredientele cu `isStaple = true` se consideră existente. Sortarea se face după numărul de ingrediente lipsă (crescător), apoi după `cookedCount`. Răspunsul include `missingCount` și `missing[]`, pentru mesaje ca „ai toate ingredientele” sau „îți lipsește 1”. SQL-ul se scrie cu `$queryRaw` și `GROUP BY recipeId`.
 3. **Client:** un tab „Ce am în frigider” în `search-page.ts`, cu chips de ingrediente (refolosește `IngredientField` sau `TaxonomyApi.searchIngredients`).
 4. **U4, porții:** un selector de porții pe `recipe-detail-page.ts` care recalculează `quantity × porții_noi / servings` doar pe client.
