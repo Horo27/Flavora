@@ -1,0 +1,78 @@
+import type { Prisma } from '../../generated/prisma/client.js';
+import { publicUserSelect, toPublicUser } from '../users/serializers.js';
+
+export const recipeSummaryInclude = {
+  author: { select: publicUserSelect },
+  category: { select: { id: true, name: true, slug: true } },
+  images: { orderBy: { position: 'asc' }, take: 1, select: { url: true } },
+} satisfies Prisma.RecipeInclude;
+
+export const recipeDetailInclude = {
+  author: { select: publicUserSelect },
+  category: { select: { id: true, name: true, slug: true } },
+  images: { orderBy: { position: 'asc' }, select: { id: true, url: true, position: true } },
+  steps: { orderBy: { position: 'asc' }, select: { position: true, text: true } },
+  ingredients: {
+    orderBy: { position: 'asc' },
+    include: { ingredient: { select: { id: true, name: true, isStaple: true, gramsPerMl: true, gramsPerPiece: true } } },
+  },
+  techniques: { include: { technique: { select: { id: true, name: true, slug: true } } } },
+} satisfies Prisma.RecipeInclude;
+
+type SummaryRow = Prisma.RecipeGetPayload<{ include: typeof recipeSummaryInclude }>;
+type DetailRow = Prisma.RecipeGetPayload<{ include: typeof recipeDetailInclude }>;
+
+export function toRecipeSummary(r: SummaryRow) {
+  return {
+    id: r.id,
+    title: r.title,
+    coverUrl: r.images[0]?.url ?? null,
+    difficulty: r.difficulty,
+    prepMinutes: r.prepMinutes,
+    servings: r.servings,
+    visibility: r.visibility,
+    status: r.status,
+    likesCount: r.likesCount,
+    cookedCount: r.cookedCount,
+    category: r.category,
+    author: toPublicUser(r.author),
+    createdAt: r.createdAt,
+  };
+}
+export type RecipeSummary = ReturnType<typeof toRecipeSummary>;
+
+export function toRecipeDetail(r: DetailRow, viewerId?: string) {
+  const isAuthor = viewerId === r.authorId;
+  return {
+    id: r.id,
+    title: r.title,
+    description: r.description,
+    servings: r.servings,
+    prepMinutes: r.prepMinutes,
+    difficulty: r.difficulty,
+    visibility: r.visibility,
+    status: r.status,
+    shareToken: isAuthor ? r.shareToken : undefined,
+    likesCount: r.likesCount,
+    cookedCount: r.cookedCount,
+    category: r.category,
+    author: toPublicUser(r.author),
+    images: r.images,
+    steps: r.steps,
+    ingredients: r.ingredients.map((i) => ({
+      ingredientId: i.ingredientId,
+      name: i.ingredient.name,
+      isStaple: i.ingredient.isStaple,
+      gramsPerMl: i.ingredient.gramsPerMl,
+      gramsPerPiece: i.ingredient.gramsPerPiece,
+      quantity: i.quantity,
+      unit: i.unit,
+      note: i.note,
+    })),
+    techniques: r.techniques.map((t) => t.technique),
+    isAuthor,
+    createdAt: r.createdAt,
+    updatedAt: r.updatedAt,
+  };
+}
+export type RecipeDetail = ReturnType<typeof toRecipeDetail>;

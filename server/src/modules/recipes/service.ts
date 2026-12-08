@@ -1,0 +1,172 @@
+import { randomBytes } from 'node:crypto';
+import { badRequest, forbidden, notFound } from '../../lib/errors.js';
+import { prisma } from '../../lib/prisma.js';
+import { storage } from '../../lib/storage/index.js';
+import type { Paginated } from '../../lib/pagination.js';
+import type { Prisma } from '../../generated/prisma/client.js';
+import type { AuthUser } from '../../middleware/auth.js';
+import type { z } from 'zod';
+import type { CreateRecipeInput, ListRecipesQuery, UpdateRecipeInput } from './schemas.js';
+import { recipeDetailInclude, recipeSummaryInclude, toRecipeDetail, toRecipeSummary, type RecipeSummary } from './serializers.js';
+
+export const MAX_IMAGES_PER_RECIPE = 6;
+
+const newShareToken = () => randomBytes(16).toString('base64url');
+
+/** Verifică existența categoriei, ingredientelor și tehnicilor înainte de scriere (CG4). */
+async function assertReferences(input: UpdateRecipeInput) {
+  const problems: Record<string, string> = {};
+  if (input.categoryId !== undefined) {
+    if (!(await prisma.category.findUnique({ where: { id: input.categoryId } }))) problems.categoryId = 'Categorie inexistentă';
+  }
+  if (input.ingredients) {
+    const ids = [...new Set(input.ingredients.map((i) => i.ingredientId))];
+    if ((await prisma.ingredient.count({ where: { id: { in: ids } } })) !== ids.length) problems.ingredients = 'Ingredient inexistent';
+  }
+  if (input.techniqueIds?.length) {
+    const ids = [...new Set(input.techniqueIds)];
+    if ((await prisma.technique.count({ where: { id: { in: ids } } })) !== ids.length) problems.techniqueIds = 'Tehnică inexistentă';
+  }
+  if (Object.keys(problems).length) throw badRequest('Referințe invalide', problems);
+}
+
+const nestedIngredients = (ingredients: NonNullable<UpdateRecipeInput['ingredients']>) =>
+  ingredients.map((i, position) => ({
+    ingredientId: i.ingredientId,
+    quantity: i.quantity ?? null,
+    unit: i.unit,
+    note: i.note || null,
+    position,
+  }));
+const nestedSteps = (steps: string[]) => steps.map((text, i) => ({ position: i + 1, text }));
+const nestedTechniques = (ids: number[]) => [...new Set(ids)].map((techniqueId) => ({ techniqueId }));
+
+export async function createRecipe(authorId: string, input: CreateRecipeInput) {
+  await assertReferences(input);
+  const recipe = await prisma.recipe.create({
+    data: {
+      authorId,
+      title: input.title,
+      description: input.description ?? null,
+      categoryId: input.categoryId,
+      servings: input.servings,
+      prepMinutes: input.prepMinutes,
+      difficulty: input.difficulty,
+      visibility: input.visibility,
+      shareToken: input.visibility === 'UNLISTED' ? newShareToken() : null,
+      ingredients: { create: nestedIngredients(input.ingredients) },
+      steps: { create: nestedSteps(input.steps) },
+      techniques: { create: nestedTechniques(input.techniqueIds) },
+    },
+    include: recipeDetailInclude,
+  });
+  return toRecipeDetail(recipe, authorId);
+}
+
+async function loadOwned(recipeId: string, user: AuthUser, opts: { allowAdmin?: boolean } = {}) {
+  const recipe = await prisma.recipe.findUnique({ where: { id: recipeId } });
+  if (!recipe || recipe.status === 'DELETED') throw notFound('Rețeta nu există');
+  const isAuthor = recipe.authorId === user.id;
+  if (!isAuthor && !(opts.allowAdmin && user.role === 'ADMIN')) throw forbidden('Doar autorul poate modifica rețeta');
+  return recipe;
+}
+
+/** Listele trimise (ingrediente, pași, tehnici) înlocuiesc complet listele existente. */
+export async function updateRecipe(recipeId: string, user: AuthUser, input: UpdateRecipeInput) {
+  const recipe = await loadOwned(recipeId, user);
+  await assertReferences(input);
+  const { ingredients, steps, techniqueIds, visibility, ...scalar } = input;
+
+  const data: Prisma.RecipeUpdateInput = { ...scalar };
+  if (scalar.categoryId !== undefined) {
+    delete (data as { categoryId?: number }).categoryId;
+    data.category = { connect: { id: scalar.categoryId } };
+  }
+  if (visibility) {
+    data.visibility = visibility;
+    if (visibility === 'UNLISTED' && !recipe.shareToken) data.shareToken = newShareToken();
+  }
+  if (ingredients) data.ingredients = { deleteMany: {}, create: nestedIngredients(ingredients) };
+  if (steps) data.steps = { deleteMany: {}, create: nestedSteps(steps) };
+  if (techniqueIds) data.techniques = { deleteMany: {}, create: nestedTechniques(techniqueIds) };
+
+  const updated = await prisma.recipe.update({ where: { id: recipeId }, data, include: recipeDetailInclude });
+  return toRecipeDetail(updated, user.id);
+}
+
+/**
+ * Ștergere logică (status DELETED): păstrăm rândul ca istoricul „Am gătit-o” și punctele
+ * să poată fi tratate consecvent (retragerea punctelor – M5, Sprint 5).
+ */
+export async function deleteRecipe(recipeId: string, user: AuthUser) {
+  await loadOwned(recipeId, user, { allowAdmin: true });
+  await prisma.recipe.update({ where: { id: recipeId }, data: { status: 'DELETED' } });
+}
+
+export async function getRecipe(recipeId: string, viewer: AuthUser | undefined, shareToken?: string) {
+  const recipe = await prisma.recipe.findUnique({ where: { id: recipeId }, include: recipeDetailInclude });
+  if (!recipe || recipe.status === 'DELETED') throw notFound('Rețeta nu există');
+
+  const isAuthor = viewer?.id === recipe.authorId;
+  const isStaff = viewer?.role === 'ADMIN' || viewer?.role === 'INFLUENCER';
+  if (recipe.status === 'HIDDEN' && !isAuthor && !isStaff) throw notFound('Rețeta nu există');
+  if (recipe.visibility === 'PRIVATE' && !isAuthor) throw notFound('Rețeta nu există');
+  if (recipe.visibility === 'UNLISTED' && !isAuthor && (!shareToken || shareToken !== recipe.shareToken)) {
+    throw notFound('Rețeta nu există');
+  }
+  return toRecipeDetail(recipe, viewer?.id);
+}
+
+const ORDER: Record<z.infer<typeof ListRecipesQuery>['sort'], Prisma.RecipeOrderByWithRelationInput[]> = {
+  new: [{ createdAt: 'desc' }],
+  popular: [{ likesCount: 'desc' }, { cookedCount: 'desc' }, { createdAt: 'desc' }],
+  cooked: [{ cookedCount: 'desc' }, { createdAt: 'desc' }],
+};
+
+export async function listRecipes(
+  query: z.infer<typeof ListRecipesQuery>,
+  viewer: AuthUser | undefined,
+): Promise<Paginated<RecipeSummary>> {
+  if (query.mine && !viewer) throw forbidden('Autentifică-te ca să îți vezi rețetele');
+
+  const where: Prisma.RecipeWhereInput = query.mine
+    ? { authorId: viewer!.id, status: { not: 'DELETED' } }
+    : { status: 'VISIBLE', visibility: 'PUBLIC' };
+  if (query.q) where.title = { contains: query.q, mode: 'insensitive' };
+  if (query.categoryId) where.categoryId = query.categoryId;
+  if (query.difficulty) where.difficulty = query.difficulty;
+  if (query.maxMinutes) where.prepMinutes = { lte: query.maxMinutes };
+  if (query.techniqueId) where.techniques = { some: { techniqueId: query.techniqueId } };
+  if (query.author) where.author = { username: { equals: query.author, mode: 'insensitive' } };
+
+  const [total, rows] = await Promise.all([
+    prisma.recipe.count({ where }),
+    prisma.recipe.findMany({
+      where,
+      orderBy: ORDER[query.sort],
+      skip: (query.page - 1) * query.pageSize,
+      take: query.pageSize,
+      include: recipeSummaryInclude,
+    }),
+  ]);
+  return { items: rows.map(toRecipeSummary), page: query.page, pageSize: query.pageSize, total };
+}
+
+export async function addImage(recipeId: string, user: AuthUser, file: { buffer: Buffer; mimetype: string }) {
+  await loadOwned(recipeId, user);
+  const count = await prisma.recipeImage.count({ where: { recipeId } });
+  if (count >= MAX_IMAGES_PER_RECIPE) throw badRequest(`O rețetă poate avea cel mult ${MAX_IMAGES_PER_RECIPE} fotografii`);
+  const stored = await storage.save(file, 'recipes');
+  return prisma.recipeImage.create({
+    data: { recipeId, url: stored.url, storageId: stored.storageId, position: count },
+    select: { id: true, url: true, position: true },
+  });
+}
+
+export async function removeImage(recipeId: string, imageId: string, user: AuthUser) {
+  await loadOwned(recipeId, user);
+  const image = await prisma.recipeImage.findFirst({ where: { id: imageId, recipeId } });
+  if (!image) throw notFound('Imaginea nu există');
+  await prisma.recipeImage.delete({ where: { id: imageId } });
+  await storage.remove(image.storageId).catch((err) => console.warn('Nu am putut șterge fișierul', image.storageId, err));
+}

@@ -1,0 +1,52 @@
+# Mediu de dezvoltare local pentru Flavora.
+#   docker compose up -d db        -> doar baza de date (rulezi server/client cu npm)
+#   docker compose up --build      -> totul: db + server (:3000) + client (:4200)
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: flavora
+      POSTGRES_PASSWORD: flavora
+      POSTGRES_DB: flavora
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init-test-db.sql:/docker-entrypoint-initdb.d/01-init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U flavora -d flavora"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  server:
+    build:
+      context: ./server
+      target: dev
+    env_file: ./server/.env.example
+    environment:
+      DATABASE_URL: postgresql://flavora:flavora@db:5432/flavora?schema=public
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./server/src:/app/src
+      - ./server/prisma:/app/prisma
+      - uploads:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+
+  client:
+    build:
+      context: ./client
+      target: dev
+    ports:
+      - "4200:4200"
+    volumes:
+      - ./client/src:/app/src
+    depends_on:
+      - server
+
+volumes:
+  pgdata:
+  uploads:

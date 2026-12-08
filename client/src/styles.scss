@@ -1,0 +1,36 @@
+@use '@angular/material' as mat;
+
+// Tema Material 3: tonuri calde, de bucătărie. Text mare și aerisit (CS6, Q2).
+html {
+  color-scheme: light;
+  @include mat.theme((
+    color: (primary: mat.$orange-palette, tertiary: mat.$green-palette),
+    typography: (plain-family: 'Nunito, Roboto, sans-serif', brand-family: 'Nunito, Roboto, sans-serif'),
+    density: 0,
+  ));
+}
+
+html, body { height: 100%; }
+body {
+  margin: 0;
+  font: var(--mat-sys-body-large);
+  background: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+}
+
+h1 { font: var(--mat-sys-headline-medium); margin: 8px 0 16px; }
+h2 { font: var(--mat-sys-title-large); margin: 24px 0 12px; }
+
+.recipe-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.page-narrow { max-width: 520px; margin: 0 auto; }
+.full-width { width: 100%; }
+.stack { display: flex; flex-direction: column; gap: 12px; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.muted { color: var(--mat-sys-on-surface-variant); }
+.error-text { color: var(--mat-sys-error); }
+.empty-state { text-align: center; padding: 48px 16px; color: var(--mat-sys-on-surface-variant); }

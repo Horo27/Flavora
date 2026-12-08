@@ -1,0 +1,145 @@
+<h1>{{ isEdit() ? 'Editează rețeta' : 'Publică o rețetă' }}</h1>
+
+@if (loading()) {
+  <mat-spinner diameter="40" />
+} @else {
+  <form [formGroup]="form" (ngSubmit)="save()" class="stack">
+    <mat-form-field>
+      <mat-label>Titlu</mat-label>
+      <input matInput formControlName="title" maxlength="120" />
+    </mat-form-field>
+
+    <mat-form-field>
+      <mat-label>Descriere scurtă (opțional)</mat-label>
+      <textarea matInput formControlName="description" rows="3" maxlength="2000"></textarea>
+    </mat-form-field>
+
+    <div class="grid">
+      <mat-form-field>
+        <mat-label>Tip de preparat</mat-label>
+        <mat-select formControlName="categoryId">
+          @for (c of categories(); track c.id) {
+            <mat-option [value]="c.id">{{ c.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>Porții</mat-label>
+        <input matInput type="number" min="1" max="50" formControlName="servings" />
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>Timp total (minute)</mat-label>
+        <input matInput type="number" min="1" max="1440" formControlName="prepMinutes" />
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>Tehnici folosite</mat-label>
+        <mat-select formControlName="techniqueIds" multiple>
+          @for (t of techniques(); track t.id) {
+            <mat-option [value]="t.id">{{ t.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </div>
+
+    <div class="row">
+      <span class="muted">Dificultate:</span>
+      <mat-button-toggle-group formControlName="difficulty" aria-label="Dificultate">
+        @for (d of difficulties; track d) {
+          <mat-button-toggle [value]="d">{{ difficultyLabels[d] }}</mat-button-toggle>
+        }
+      </mat-button-toggle-group>
+    </div>
+
+    <h2>Ingrediente</h2>
+    <div formArrayName="ingredients" class="stack">
+      @for (row of ingredients.controls; track row; let i = $index) {
+        <div class="ingredient-row" [formGroupName]="i">
+          <app-ingredient-field class="name" [control]="row.controls.ingredient" />
+          @if (needsQuantity(row.controls.unit.value)) {
+            <mat-form-field class="qty">
+              <mat-label>Cantitate</mat-label>
+              <input matInput type="number" min="0" step="any" formControlName="quantity" />
+            </mat-form-field>
+          }
+          <mat-form-field class="unit">
+            <mat-label>Unitate</mat-label>
+            <mat-select formControlName="unit">
+              @for (u of units; track u) {
+                <mat-option [value]="u">{{ unitLabels[u] }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field class="note">
+            <mat-label>Observație</mat-label>
+            <input matInput formControlName="note" placeholder="ex. tocată" />
+          </mat-form-field>
+          <button mat-icon-button type="button" (click)="ingredients.removeAt(i)" [disabled]="ingredients.length === 1" aria-label="Șterge ingredientul">
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+      }
+    </div>
+    <button mat-stroked-button type="button" (click)="addIngredient()"><mat-icon>add</mat-icon> Adaugă ingredient</button>
+
+    <h2>Pași</h2>
+    <div formArrayName="steps" class="stack">
+      @for (step of steps.controls; track step; let i = $index) {
+        <div class="step-row">
+          <span class="step-no">{{ i + 1 }}</span>
+          <mat-form-field class="full-width">
+            <mat-label>Pasul {{ i + 1 }}</mat-label>
+            <textarea matInput [formControlName]="i" rows="2"></textarea>
+          </mat-form-field>
+          <div class="step-actions">
+            <button mat-icon-button type="button" (click)="move(steps, i, -1)" [disabled]="i === 0" aria-label="Mută în sus"><mat-icon>arrow_upward</mat-icon></button>
+            <button mat-icon-button type="button" (click)="move(steps, i, 1)" [disabled]="i === steps.length - 1" aria-label="Mută în jos"><mat-icon>arrow_downward</mat-icon></button>
+            <button mat-icon-button type="button" (click)="steps.removeAt(i)" [disabled]="steps.length === 1" aria-label="Șterge pasul"><mat-icon>close</mat-icon></button>
+          </div>
+        </div>
+      }
+    </div>
+    <button mat-stroked-button type="button" (click)="addStep()"><mat-icon>add</mat-icon> Adaugă pas</button>
+
+    <h2>Fotografii</h2>
+    <div class="photos">
+      @for (img of existingImages(); track img.id) {
+        <div class="photo">
+          <img [src]="img.url" alt="" />
+          <button mat-icon-button type="button" (click)="removeExisting(img.id)" aria-label="Șterge fotografia"><mat-icon>delete</mat-icon></button>
+        </div>
+      }
+      @for (p of pendingFiles(); track p.preview; let i = $index) {
+        <div class="photo">
+          <img [src]="p.preview" alt="" />
+          <button mat-icon-button type="button" (click)="removePending(i)" aria-label="Renunță la fotografie"><mat-icon>close</mat-icon></button>
+        </div>
+      }
+      @if (imageCount() < 6) {
+        <label class="add-photo">
+          <mat-icon>add_a_photo</mat-icon>
+          <span>Adaugă</span>
+          <input type="file" accept="image/jpeg,image/png,image/webp" multiple (change)="onFiles($event)" hidden />
+        </label>
+      }
+    </div>
+    <p class="muted">Folosește doar fotografii făcute de tine.</p>
+
+    <mat-form-field>
+      <mat-label>Cine vede rețeta</mat-label>
+      <mat-select formControlName="visibility">
+        @for (v of visibilities; track v) {
+          <mat-option [value]="v">{{ visibilityLabels[v] }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    @if (error()) {
+      <p class="error-text" role="alert">{{ error() }}</p>
+    }
+    <div class="row">
+      <button mat-flat-button type="submit" [disabled]="saving()">
+        {{ saving() ? 'Se salvează…' : isEdit() ? 'Salvează modificările' : 'Publică rețeta' }}
+      </button>
+    </div>
+  </form>
+}

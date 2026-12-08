@@ -1,0 +1,43 @@
+import cookieParser from 'cookie-parser';
+import cors from 'cors';
+import express from 'express';
+import helmet from 'helmet';
+import { env } from './config/env.js';
+import { UPLOADS_DIR } from './lib/storage/index.js';
+import { prisma } from './lib/prisma.js';
+import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import authRoutes from './modules/auth/routes.js';
+import recipeRoutes from './modules/recipes/routes.js';
+import taxonomyRoutes from './modules/taxonomy/routes.js';
+import userRoutes from './modules/users/routes.js';
+
+export function createApp() {
+  const app = express();
+  app.set('trust proxy', 1);
+  app.disable('x-powered-by');
+
+  app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+  app.use(cors({ origin: env.CLIENT_ORIGIN, credentials: true }));
+  app.use(express.json({ limit: '1mb' }));
+  app.use(cookieParser());
+
+  // Doar pentru STORAGE_DRIVER=local; în producție imaginile vin de pe Cloudinary.
+  if (env.STORAGE_DRIVER === 'local') {
+    app.use('/uploads', express.static(UPLOADS_DIR, { maxAge: '7d', fallthrough: false }));
+  }
+
+  const api = express.Router();
+  api.get('/health', async (_req, res) => {
+    await prisma.$queryRaw`SELECT 1`;
+    res.json({ status: 'ok', time: new Date().toISOString() });
+  });
+  api.use('/auth', authRoutes);
+  api.use('/users', userRoutes);
+  api.use('/recipes', recipeRoutes);
+  api.use('/', taxonomyRoutes); // /categories, /techniques, /ingredients
+
+  app.use('/api/v1', api);
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+  return app;
+}

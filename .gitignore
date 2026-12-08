@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+
+# secrete și configurări locale
+.env
+!.env.example
+server/.env.test.local
+
+# server
+server/src/generated/
+server/uploads/
+server/uploads-test/
+
+# client
+client/.angular/

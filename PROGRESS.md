@@ -1,0 +1,175 @@
+# Flavora – stadiul proiectului
+
+> **Citește asta înainte să începi o sesiune de lucru.** Actualizează documentul la finalul fiecărei sesiuni: tabelul de cerințe, jurnalul și secțiunea „Următorii pași”.
+
+Ultima actualizare: **2026-12-08**. Sprint 0 (fundație) și Sprint 1 (conturi și rețete) sunt terminate. Urmează **Sprint 2 – Descoperire**.
+
+---
+
+## 1. Rezumat
+
+Flavora este o rețea socială web pentru rețete, cu gamification legat de gătitul efectiv („Am gătit-o”, „sfat util”). Documente de referință:
+
+- [Raportul de analiză](docs/IP2026_Raport_de_analiza_Echipa_26.pdf): cerințele U1–U18, M1–M5, A1–A5, Q1–Q9, C1–C6 și prioritizarea pe etape
+- [Scenariile de utilizare](docs/IP2026_Scenarii_de_utilizare_Echipa_26.docx): cele 3 scenarii pentru demo
+- [Regulile de gamification](docs/gamification.md)
+- [README](README.md): instalare, rulare, conturi demo
+
+## 2. Cum rulezi proiectul
+
+Pe scurt (detalii în [README](README.md)):
+
+```bash
+docker compose up -d db
+cd server && cp .env.example .env && npm i && npm run prisma:generate && npm run db:deploy && npm run db:seed && npm run dev
+cd client && npm i && npm start
+```
+
+Conturile demo: `admin`, `cristina`, `ana`, `ioana`, `andrei`, `mihai`, toate cu parola `Flavora2026`.
+
+Verificare rapidă: `cd server && npm test` (21 de teste) și `cd client && npx ng test --watch=false` (4 teste).
+
+## 3. Stare pe cerințe
+
+Legendă: ✅ gata (cu teste) · 🟡 parțial · ⬜ neînceput. „Etapa” vine din prioritizarea din raport (secțiunea 6).
+
+### Utilizator
+
+| ID | Cerință | Etapă | Sprint | Stare | Note / fișiere |
+|---|---|---|---|---|---|
+| U1 | Cont, profil, ștergerea contului | 1 | 1 | ✅ | `server/src/modules/auth`, `users`; `client/.../features/auth`, `profile/settings-page.ts`. Vârsta ≥ 16 și consimțământ GDPR la înregistrare; la ștergere, contul este anonimizat și datele șterse |
+| U2 | Publicarea, editarea și ștergerea rețetelor | 1 | 1 | ✅ | `server/src/modules/recipes`; `client/.../features/recipes/recipe-form-page.*`. Până la 6 fotografii, ștergerea este logică (`status = DELETED`) |
+| U3 | Căutare, filtrare, sortare | 1 | 2 | 🟡 | **Gata:** căutare după titlu, filtre după categorie, dificultate, timp și tehnică, sortare noi/populare/gătite (`GET /recipes`, `search-page.ts`). **Lipsă:** „Ce am în frigider” (căutare după ingrediente, cu ingredientele de bază considerate existente și sortare după numărul de ingrediente lipsă, Q6) și căutarea fără diacritice |
+| U4 | Porții și unități de măsură uzuale | 1 | 2 | ⬜ | Datele sunt pregătite: `Ingredient.gramsPerMl` și `gramsPerPiece` sunt în seed și sunt returnate de `GET /recipes/:id` |
+| U5 | Mod pas cu pas pe telefon | 2 | 5 | ⬜ | |
+| U6 | Aprecieri, comentarii, distribuire | 1 | 4 | ⬜ | Tabelele `Like` și `Comment` și contorul `Recipe.likesCount` există. Distribuirea are deja butonul „Copiază linkul” |
+| U7 | Colecții personale | 1 | 4 | ⬜ | Tabelele `Collection` și `CollectionItem` există |
+| U8 | Urmărire și flux personalizat | 2 | 5 | ⬜ | Tabela `Follow` există. Acasă afișează deocamdată rețetele populare și pe cele noi |
+| U9 | „Am gătit-o” cu fotografie | 1 | 3 | ⬜ | Tabela `CookLog` (cu `outcome` SUCCESS/FAILED) există |
+| U10 | Cerere de ajutor pe rețetă | 1 | 3 | ⬜ | `HelpRequest` (opțional legat de un `CookLog` eșuat), `HelpAnswer` |
+| U11 | „Sfat util” marcat de autor | 1 | 3 | ⬜ | `HelpAnswer.isUsefulTip`, `markedUsefulAt` |
+| U12 | Puncte, ranguri, insigne, progres | 1 | 3 | 🟡 | Regulile sunt în `server/src/modules/gamification/rules.ts`, insignele pe tehnici sunt în seed, rangul și punctele apar în profil. **Lipsă:** serviciul care acordă puncte, tabul „Progres” și pagina de explicații (Q3) |
+| U13 | Provocarea săptămânală | 2 | 5 | ⬜ | `Challenge`, `ChallengePrize`, `ChallengeWinner`, `Sponsor` |
+| U14 | Recomandări mai dificile | rezervă | – | ⬜ | |
+| U15 | Notificări | 2 | 5 | ⬜ | `Notification` |
+| U16 | Raportarea conținutului | 1 | 4 | ⬜ | `Report` |
+| U17 | Privilegii de rang | rezervă | – | ⬜ | |
+| U18 | Vizibilitate publică / privată / doar cu link | 2 | 1 | ✅ | Implementată devreme, pentru că venea aproape gratis odată cu U2: `visibility` + `shareToken`, link `/recipes/:id?share=<token>` |
+
+### Influencer (= moderator)
+
+| ID | Cerință | Etapă | Sprint | Stare | Note |
+|---|---|---|---|---|---|
+| M1 | Raportări ordonate după prioritate | 1 | 4 | ⬜ | `Report.priority` (se calculează la creare) |
+| M2 | Decizie motivată, comunicată ambelor părți | 1 | 4 | ⬜ | `ModerationDecision` + `Notification` |
+| M3 | Validarea propunerilor pentru rețeta săptămânii | rezervă | – | ⬜ | |
+| M4 | Suspendarea temporară | 1 | 4 | 🟡 | **Gata:** `requireAuth` blochează scrierile utilizatorilor cu `suspendedUntil` în viitor (testat). **Lipsă:** endpoint-ul și interfața de suspendare |
+| M5 | Anularea punctelor obținute prin abuz | 2 | 5 | ⬜ | `PointTransaction.revokedAt` |
+
+### Administrator
+
+| ID | Cerință | Etapă | Sprint | Stare | Note |
+|---|---|---|---|---|---|
+| A1 | Conturi, numirea influencerilor | 1 | 4 | ⬜ | `roleGuard('ADMIN')` în client și `requireRole('ADMIN')` în server există deja |
+| A2 | Categorii și tehnici | 1 | 4 | ⬜ | Citirea e gata (`GET /categories`, `/techniques`, `/ingredients`); lipsește administrarea |
+| A3 | Reguli de punctare configurabile | rezervă | – | ⬜ | Deocamdată se editează în `rules.ts` |
+| A4 | Provocări și rețeta săptămânii | 2 | 5 | ⬜ | `WeeklyRecipe` |
+| A5 | Statistici | rezervă | – | ⬜ | |
+
+### Calitate și constrângeri (stare transversală)
+
+| ID | Stare | Ce există |
+|---|---|---|
+| Q2 (mobil) | 🟡 | Layout responsiv cu navigare jos pe telefon, text mare la pași. **Nu a fost încă verificat vizual într-un browser:** vezi secțiunea 7 |
+| Q6 (imagini mici) | 🟡 | `CloudinaryStorage` redimensionează la 1600 px, cu `quality: auto`. Nu a fost testat cu chei reale |
+| Q7 (securitate) | 🟡 | Parole hash-uite cu argon2, JWT de 15 minute, refresh token rotit în cookie httpOnly, cu detectarea refolosirii, rate limit pe login/înregistrare, validare Zod, verificarea semnăturii binare a imaginilor, Helmet |
+| Q8 (audit) | ⬜ | Tabela `AuditLog` există |
+| CG9 (GDPR) | 🟡 | Consimțământ, vârstă ≥ 16 și ștergerea contului sunt gata. **De făcut:** pagina de politică de confidențialitate și găzduirea locală a fonturilor Google (acum `index.html` le încarcă de pe fonts.googleapis.com) |
+
+## 4. Jurnal de sesiuni
+
+| Data | Cine | Ce s-a făcut |
+|---|---|---|
+| 2026-12-08 | Alexandru (+ Claude Code) | Planul de implementare pe sprinturi. **Sprint 0:** monorepo, Docker Compose (db + server + client), schema Prisma completă (toate entitățile din raport), CI GitHub Actions. **Sprint 1:** autentificare (register/login/refresh/logout/me), profil, avatar, schimbarea parolei, ștergerea contului (GDPR), taxonomie, CRUD rețete cu fotografii și vizibilitate, seed cu 10 categorii, 12 tehnici, 36 de insigne, ~100 de ingrediente, 6 conturi demo și 6 rețete; client Angular cu Acasă, Caută, pagina rețetei, formularul de publicare/editare, profil, setări, login și înregistrare. 21 de teste pe server și 4 pe client |
+
+## 5. Decizii de arhitectură
+
+| Decizie | Motiv |
+|---|---|
+| Numele produsului este **Flavora** (repo-ul se numește Flavoria) | Ca în raportul de analiză |
+| **3 roluri: USER, INFLUENCER, ADMIN.** Influencerul are drepturile moderatorului din raport și creează provocări | CG1 cere trei roluri, iar Scenariul 3 dă moderarea Influencerului |
+| Express 5 + Prisma 7 + PostgreSQL 16, totul în TypeScript ESM | CD2. Prisma 7 folosește driver adapter (`@prisma/adapter-pg`) și `prisma.config.ts`, iar clientul se generează în `server/src/generated/prisma` (ignorat de git) |
+| Schema DB **completă din Sprint 0** | Ca să nu apară conflicte de migrații când lucrăm în paralel; tabelele încă nefolosite sunt goale |
+| Access token în memorie, refresh token în cookie httpOnly cu calea `/api/v1/auth` | Nu păstrăm token-uri în `localStorage`. Clientul folosește proxy-ul `ng serve` (`client/proxy.conf.mjs`), deci totul e same-origin |
+| Validare cu Zod direct în handler (`Schema.parse(req.body)`) | În Express 5 `req.query` e read-only; `errorHandler` transformă `ZodError` în 400 |
+| Răspuns de eroare uniform: `{ error: { code, message, details? } }` | Clientul îl citește cu `apiErrorMessage()` (`client/src/app/shared/errors.ts`) |
+| Ștergerea unei rețete e logică (`status = DELETED`); ștergerea contului anonimizează rândul `User` și șterge conținutul | Punctele și deciziile de moderare trebuie să rămână consecvente |
+| `StorageProvider`: `local` (dev) sau `cloudinary` (prod), ales prin `STORAGE_DRIVER` | Un coleg fără chei Cloudinary poate rula aplicația |
+| Punctele se țin ca registru (`PointTransaction`); `User.points` e cache | Permite retragerea punctelor (M5) și limitele lunare/zilnice |
+| `U18` (vizibilitate) implementat în Sprint 1, deși e în Etapa 2 | Costul a fost minim odată cu U2 |
+
+## 6. Convenții
+
+**Server: un modul pe funcționalitate**, în `server/src/modules/<nume>/`:
+
+- `routes.ts`: rutele Express. Handlerele sunt subțiri: validează cu Zod, apelează service-ul și răspund.
+- `service.ts`: logica și accesul la DB (Prisma).
+- `schemas.ts`: schemele Zod pentru body și query.
+- `serializers.ts`: transformă rândurile DB în JSON-ul public (nu expune niciodată `passwordHash`, e-mailul altora etc.).
+- `<nume>.test.ts`: teste de integrare cu Supertest (helperele sunt în `src/test/helpers.ts`: `registerUser()`, `bearer()`, `TINY_PNG`).
+- Erorile se aruncă cu `badRequest()`, `forbidden()`, `notFound()` etc. din `src/lib/errors.ts`. Express 5 prinde automat erorile din handlerele async.
+- Autorizarea: `requireAuth`, `optionalAuth`, `requireRole('ADMIN', 'INFLUENCER')` din `src/middleware/auth.ts`.
+- Rutele noi se înregistrează în `src/app.ts`, sub `/api/v1`.
+
+**Client:**
+
+- `core/api/*.api.ts`: un serviciu HTTP pe resursă. Tipurile sunt în `core/api/models.ts` și trebuie ținute în sincron cu serializatorii din server.
+- `features/<zonă>/<pagină>.ts`: componente standalone, încărcate lazy din `app.routes.ts`.
+- Pentru date folosește `rxResource`, pentru stare semnale, iar pentru formulare reactive forms.
+- Textele din interfață sunt în română, cu diacritice. Etichetele enum-urilor sunt în `shared/labels.ts`.
+
+**Bază de date:**
+
+- Modifici `server/prisma/schema.prisma`, apoi rulezi `npm run db:migrate -- --name descriere_scurta` și `npm run prisma:generate` (în Prisma 7, `migrate dev` **nu** mai generează clientul).
+- Nu edita migrațiile deja comise; adaugă una nouă.
+- Seed-ul (`prisma/seed.ts`) trebuie să rămână idempotent (folosește `upsert`).
+
+**Git:**
+
+- Ramuri `feature/<ID>-<descriere>`, ex. `feature/U3-cautare-ingrediente`. PR-urile merg în `main`, iar CI-ul trebuie să fie verde.
+- Mesajele de commit sunt la imperativ și menționează ID-ul cerinței, ex. `U9: endpoint „Am gătit-o” cu fotografie`.
+- La final de sesiune, actualizează `PROGRESS.md`.
+
+## 7. Probleme cunoscute și note
+
+- **Interfața nu a fost verificată vizual într-un browser** în sesiunea din 2026-12-08: au fost verificate build-ul, testele, proxy-ul, cookie-urile și rutele prin HTTP. Primul lucru de făcut: parcurge manual fluxul cont nou → publicare rețetă cu poză → editare → ștergere, pe desktop și cu DevTools la lățime de telefon, și corectează ce nu arată bine.
+- În testele serverului apare un `DeprecationWarning` de la `pg` („client.query() when the client is already executing a query”). Vine din interiorul Prisma 7 (create-uri imbricate) și este inofensiv.
+- `prisma migrate reset` cere confirmare explicită când e rulat de un agent AI. Pentru oameni funcționează normal (`npm run db:reset`).
+- Imaginea Docker `prod` a serverului nu conține Prisma CLI, deci migrațiile în producție necesită un pas separat (de rezolvat în Sprint 6).
+- ESLint nu este configurat încă; există doar Prettier (`.prettierrc` în rădăcină).
+- Ingredientele se aleg doar din catalog. Dacă lipsește un ingredient, se adaugă în `prisma/seed.ts`; administrarea catalogului din interfață vine cu A2.
+
+## 8. Următorii pași
+
+### Sprint 2 – Descoperire (U3, U4)
+
+1. **Căutare fără diacritice:** o migrație cu `CREATE EXTENSION IF NOT EXISTS unaccent;` și căutare cu `unaccent(lower(title)) LIKE unaccent(lower($q))` (prin `prisma.$queryRaw`, sau o coloană `searchTitle` normalizată cu `slugify` din `src/lib/slug.ts`). Testul care așteaptă rezolvarea e marcat `TODO Sprint 2` în `recipes.test.ts`.
+2. **„Ce am în frigider”:** `GET /recipes/by-ingredients?ids=1,2,3&difficulty=&maxMinutes=`. Ingredientele cu `isStaple = true` se consideră existente. Sortarea se face după numărul de ingrediente lipsă (crescător), apoi după `cookedCount`. Răspunsul include `missingCount` și `missing[]`, pentru mesaje ca „ai toate ingredientele” sau „îți lipsește 1”. SQL-ul se scrie cu `$queryRaw` și `GROUP BY recipeId`.
+3. **Client:** un tab „Ce am în frigider” în `search-page.ts`, cu chips de ingrediente (refolosește `IngredientField` sau `TaxonomyApi.searchIngredients`).
+4. **U4, porții:** un selector de porții pe `recipe-detail-page.ts` care recalculează `quantity × porții_noi / servings` doar pe client.
+5. **U4, unități:** conversie cană (240 ml) / lingură (15 ml) / linguriță (5 ml) / pahar (200 ml) ↔ g/ml, folosind `gramsPerMl`, plus afișarea ambelor (CS5). Pune funcțiile pure în `client/src/app/shared/units.ts`, cu teste.
+
+### Sprint 3 – Gamification de bază (U9–U12)
+
+- `POST /recipes/:id/cooked` (multipart: fotografie, notă, rezultat). Rezultatul `FAILED` creează automat un `HelpRequest`.
+- `POST /recipes/:id/help`, `POST /help/:id/answers`, `POST /answers/:id/useful` (doar autorul rețetei).
+- `server/src/modules/gamification/service.ts`, conform [docs/gamification.md](docs/gamification.md).
+- Taburile „Am gătit-o” și „Ajutor” pe pagina rețetei, sfatul util fixat sus și tabul „Progres” în profil.
+
+### Mai departe
+
+Sprinturile 4–6 sunt descrise mai jos și în planul de implementare: social și moderare, Etapa 2 și lansarea.
+
+- **Sprint 4:** U6, U7, U16, M1, M2, M4, A1, A2, AuditLog.
+- **Sprint 5:** U8, U15, U5, M5, U13 + A4 (provocări cu sponsori, ca în Scenariul 3).
+- **Sprint 6:** deploy HTTPS pe domeniu propriu, ~30 de rețete cu poze, teste e2e Playwright pentru cele 3 scenarii, backup-uri.

@@ -1,0 +1,51 @@
+import { Router } from 'express';
+import { requireAuth } from '../../middleware/auth.js';
+import { badRequest } from '../../lib/errors.js';
+import { assertImageSignature, imageUpload } from '../../lib/upload.js';
+import { ChangePasswordBody, DeleteAccountBody, UpdateProfileBody } from './schemas.js';
+import { toPrivateUser, toPublicUser } from './serializers.js';
+import * as users from './service.js';
+import { REFRESH_COOKIE } from '../auth/routes.js';
+
+const router = Router();
+
+router.patch('/me', requireAuth, async (req, res) => {
+  const user = await users.updateProfile(req.user!.id, UpdateProfileBody.parse(req.body));
+  res.json({ user: toPrivateUser(user) });
+});
+
+router.post('/me/password', requireAuth, async (req, res) => {
+  await users.changePassword(req.user!.id, ChangePasswordBody.parse(req.body));
+  res.status(204).end();
+});
+
+router.post('/me/avatar', requireAuth, imageUpload.single('image'), async (req, res) => {
+  if (!req.file) throw badRequest('Lipsește imaginea (câmpul „image”)');
+  assertImageSignature(req.file.buffer, req.file.mimetype);
+  const user = await users.setAvatar(req.user!.id, req.file);
+  res.json({ user: toPrivateUser(user) });
+});
+
+router.delete('/me', requireAuth, async (req, res) => {
+  const { password } = DeleteAccountBody.parse(req.body);
+  await users.deleteAccount(req.user!.id, password);
+  res.clearCookie(REFRESH_COOKIE, { path: '/api/v1/auth' });
+  res.status(204).end();
+});
+
+router.get('/:username', async (req, res) => {
+  const u = await users.getPublicProfile(req.params.username);
+  res.json({
+    user: {
+      ...toPublicUser(u),
+      points: u.points,
+      createdAt: u.createdAt,
+      recipesCount: u._count.recipes,
+      followersCount: u._count.followers,
+      followingCount: u._count.following,
+      badges: u.badges.map((b) => ({ id: b.badge.id, name: b.badge.name, tier: b.badge.tier, awardedAt: b.awardedAt })),
+    },
+  });
+});
+
+export default router;

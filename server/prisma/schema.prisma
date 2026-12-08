@@ -1,0 +1,626 @@
+// Flavora – schema completă a domeniului.
+// Toate entitățile din raportul de analiză sunt definite de la început (Sprint 0),
+// ca să evităm conflictele de migrații între membrii echipei.
+// Pentru o modificare: editezi fișierul și rulezi `npm run db:migrate -- --name <descriere>`.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── Enum-uri ─────────────────────────────
+
+enum Role {
+  USER
+  INFLUENCER // moderator + creator de provocări (vezi Scenariul 3)
+  ADMIN
+}
+
+enum Rank {
+  INCEPATOR
+  AJUTOR_DE_BUCATAR
+  BUCATAR
+  SOUS_CHEF
+  BUCATAR_SEF
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum Visibility {
+  PUBLIC
+  PRIVATE // doar autorul
+  UNLISTED // doar cine are linkul (shareToken)
+}
+
+enum ContentStatus {
+  VISIBLE
+  HIDDEN // ascuns de moderare
+  DELETED
+}
+
+enum Unit {
+  G
+  KG
+  ML
+  L
+  CUP // cană
+  TBSP // lingură
+  TSP // linguriță
+  GLASS // pahar
+  PIECE // bucată
+  PINCH // vârf de cuțit
+  TO_TASTE // după gust
+}
+
+enum CookOutcome {
+  SUCCESS
+  FAILED
+}
+
+enum BadgeKind {
+  TECHNIQUE
+  CHALLENGE_WINNER
+  SPECIAL
+}
+
+enum BadgeTier {
+  BRONZE
+  SILVER
+  GOLD
+}
+
+enum PointReason {
+  COOKED_RECIPE // „Am gătit-o”
+  RECIPE_COOKED_BY_OTHER // autorul primește puncte când altcineva gătește rețeta
+  USEFUL_TIP // sfatul a fost marcat util de autor
+  LIKE_RECEIVED
+  CHALLENGE_PARTICIPATION
+  CHALLENGE_WIN
+  ADMIN_ADJUSTMENT
+}
+
+enum ReportTarget {
+  RECIPE
+  COOK_LOG
+  COMMENT
+  HELP_REQUEST
+  HELP_ANSWER
+  USER
+}
+
+enum ReportReason {
+  COPYRIGHT
+  ABUSE
+  FOOD_SAFETY
+  SPAM
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+enum ModerationAction {
+  KEEP
+  HIDE
+  DELETE
+  WARN_AUTHOR
+  SUSPEND_USER
+}
+
+enum ChallengeStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  ACTIVE
+  CLOSED
+  REJECTED
+}
+
+enum NotificationType {
+  COMMENT
+  HELP_REQUEST
+  HELP_ANSWER
+  USEFUL_TIP
+  BADGE
+  RANK_UP
+  REPORT_DECISION
+  CHALLENGE
+  FOLLOW
+  NEW_RECIPE
+}
+
+// ───────────────────────────── Utilizatori ─────────────────────────────
+
+model User {
+  id             String    @id @default(uuid())
+  email          String    @unique
+  username       String    @unique
+  passwordHash   String
+  displayName    String
+  bio            String?
+  avatarUrl      String?
+  role           Role      @default(USER)
+  rank           Rank      @default(INCEPATOR)
+  points         Int       @default(0) // cache; sursa de adevăr este PointTransaction
+  birthDate      DateTime  @db.Date
+  gdprConsentAt  DateTime
+  suspendedUntil DateTime?
+  deletedAt      DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  refreshTokens     RefreshToken[]
+  recipes           Recipe[]
+  cookLogs          CookLog[]
+  helpRequests      HelpRequest[]
+  helpAnswers       HelpAnswer[]
+  likes             Like[]
+  comments          Comment[]
+  collections       Collection[]
+  pointTransactions PointTransaction[]
+  badges            UserBadge[]
+  reportsFiled      Report[]             @relation("ReportReporter")
+  decisions         ModerationDecision[]
+  challengesCreated Challenge[]
+  challengeWins     ChallengeWinner[]
+  notifications     Notification[]
+  auditLogs         AuditLog[]
+  following         Follow[]             @relation("Follower")
+  followers         Follow[]             @relation("Followee")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Follow {
+  followerId String
+  followeeId String
+  createdAt  DateTime @default(now())
+
+  follower User @relation("Follower", fields: [followerId], references: [id], onDelete: Cascade)
+  followee User @relation("Followee", fields: [followeeId], references: [id], onDelete: Cascade)
+
+  @@id([followerId, followeeId])
+  @@index([followeeId])
+}
+
+// ───────────────────────────── Taxonomie ─────────────────────────────
+
+model Category {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
+  slug      String   @unique
+  createdAt DateTime @default(now())
+
+  recipes Recipe[]
+}
+
+model Technique {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  slug        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+
+  recipes    RecipeTechnique[]
+  badges     Badge[]
+  challenges Challenge[]
+}
+
+model Ingredient {
+  id            Int      @id @default(autoincrement())
+  name          String   @unique
+  slug          String   @unique
+  isStaple      Boolean  @default(false) // sare, piper, apă, ulei – considerate existente la căutarea „Ce am în frigider”
+  gramsPerMl    Float? // densitate, pentru conversia cană/lingură ↔ grame (U4)
+  gramsPerPiece Float? // ex. 1 ou ≈ 55 g
+  createdAt     DateTime @default(now())
+
+  recipes RecipeIngredient[]
+}
+
+// ───────────────────────────── Rețete ─────────────────────────────
+
+model Recipe {
+  id          String        @id @default(uuid())
+  authorId    String
+  categoryId  Int
+  title       String
+  description String?
+  servings    Int
+  prepMinutes Int
+  difficulty  Difficulty
+  visibility  Visibility    @default(PUBLIC)
+  shareToken  String?       @unique
+  status      ContentStatus @default(VISIBLE)
+  // contoare denormalizate pentru sortare rapidă (U3)
+  likesCount  Int           @default(0)
+  cookedCount Int           @default(0)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  author       User               @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  category     Category           @relation(fields: [categoryId], references: [id])
+  images       RecipeImage[]
+  steps        RecipeStep[]
+  ingredients  RecipeIngredient[]
+  techniques   RecipeTechnique[]
+  cookLogs     CookLog[]
+  helpRequests HelpRequest[]
+  likes        Like[]
+  comments     Comment[]
+  collectedIn  CollectionItem[]
+  weeklyPicks  WeeklyRecipe[]
+
+  @@index([authorId])
+  @@index([categoryId])
+  @@index([status, visibility, createdAt])
+}
+
+model RecipeImage {
+  id        String   @id @default(uuid())
+  recipeId  String
+  url       String
+  storageId String // public_id Cloudinary sau numele fișierului local
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  recipe Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+
+  @@index([recipeId])
+}
+
+model RecipeStep {
+  id       String @id @default(uuid())
+  recipeId String
+  position Int
+  text     String
+
+  recipe Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+
+  @@unique([recipeId, position])
+}
+
+model RecipeIngredient {
+  id           String  @id @default(uuid())
+  recipeId     String
+  ingredientId Int
+  quantity     Float?
+  unit         Unit
+  note         String? // ex. „tocată mărunt”
+  position     Int     @default(0)
+
+  recipe     Recipe     @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  ingredient Ingredient @relation(fields: [ingredientId], references: [id])
+
+  @@index([recipeId])
+  @@index([ingredientId])
+}
+
+model RecipeTechnique {
+  recipeId    String
+  techniqueId Int
+
+  recipe    Recipe    @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  technique Technique @relation(fields: [techniqueId], references: [id])
+
+  @@id([recipeId, techniqueId])
+}
+
+// ───────────────────────────── „Am gătit-o”, ajutor, sfaturi ─────────────────────────────
+
+model CookLog {
+  id             String        @id @default(uuid())
+  recipeId       String
+  userId         String
+  challengeId    String?
+  outcome        CookOutcome
+  note           String?
+  photoUrl       String?
+  photoStorageId String?
+  status         ContentStatus @default(VISIBLE)
+  createdAt      DateTime      @default(now())
+
+  recipe      Recipe           @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  challenge   Challenge?       @relation(fields: [challengeId], references: [id])
+  helpRequest HelpRequest?
+  winner      ChallengeWinner?
+
+  @@index([recipeId])
+  @@index([userId])
+  @@index([challengeId])
+}
+
+model HelpRequest {
+  id          String        @id @default(uuid())
+  recipeId    String
+  userId      String
+  cookLogId   String?       @unique
+  description String
+  photoUrl    String?
+  status      ContentStatus @default(VISIBLE)
+  createdAt   DateTime      @default(now())
+
+  recipe  Recipe       @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cookLog CookLog?     @relation(fields: [cookLogId], references: [id])
+  answers HelpAnswer[]
+
+  @@index([recipeId])
+}
+
+model HelpAnswer {
+  id             String        @id @default(uuid())
+  helpRequestId  String
+  userId         String
+  text           String
+  isUsefulTip    Boolean       @default(false) // marcat doar de autorul rețetei (U11)
+  markedUsefulAt DateTime?
+  status         ContentStatus @default(VISIBLE)
+  createdAt      DateTime      @default(now())
+
+  helpRequest HelpRequest @relation(fields: [helpRequestId], references: [id], onDelete: Cascade)
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([helpRequestId])
+}
+
+// ───────────────────────────── Social ─────────────────────────────
+
+model Like {
+  userId    String
+  recipeId  String
+  createdAt DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recipe Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+
+  @@id([userId, recipeId])
+  @@index([recipeId])
+}
+
+model Comment {
+  id        String        @id @default(uuid())
+  recipeId  String
+  userId    String
+  text      String
+  status    ContentStatus @default(VISIBLE)
+  createdAt DateTime      @default(now())
+
+  recipe Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([recipeId])
+}
+
+model Collection {
+  id        String   @id @default(uuid())
+  userId    String
+  name      String
+  createdAt DateTime @default(now())
+
+  user  User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items CollectionItem[]
+
+  @@unique([userId, name])
+}
+
+model CollectionItem {
+  collectionId String
+  recipeId     String
+  addedAt      DateTime @default(now())
+
+  collection Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  recipe     Recipe     @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+
+  @@id([collectionId, recipeId])
+}
+
+// ───────────────────────────── Gamification ─────────────────────────────
+
+// Registru de puncte: fiecare acordare este o tranzacție; retragerea setează revokedAt (M5).
+model PointTransaction {
+  id          String      @id @default(uuid())
+  userId      String
+  amount      Int
+  reason      PointReason
+  sourceType  String? // ex. "CookLog", "HelpAnswer", "Challenge"
+  sourceId    String?
+  // pentru limita „același autor → același utilizator, max 3 sfaturi utile pe lună”
+  grantedById String?
+  revokedAt   DateTime?
+  createdAt   DateTime    @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([sourceType, sourceId])
+}
+
+model Badge {
+  id          Int        @id @default(autoincrement())
+  kind        BadgeKind
+  name        String
+  description String?
+  techniqueId Int?
+  tier        BadgeTier?
+  challengeId String?    @unique
+  // pentru insignele pe tehnici: câte „Am gătit-o” cu tehnica sunt necesare
+  threshold   Int?
+
+  technique Technique?  @relation(fields: [techniqueId], references: [id])
+  challenge Challenge?  @relation(fields: [challengeId], references: [id])
+  holders   UserBadge[]
+
+  @@unique([techniqueId, tier])
+}
+
+model UserBadge {
+  userId    String
+  badgeId   Int
+  awardedAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badge Badge @relation(fields: [badgeId], references: [id], onDelete: Cascade)
+
+  @@id([userId, badgeId])
+}
+
+// ───────────────────────────── Raportare și moderare ─────────────────────────────
+
+model Report {
+  id         String       @id @default(uuid())
+  reporterId String
+  targetType ReportTarget
+  targetId   String
+  reason     ReportReason
+  details    String?
+  priority   Int          @default(0) // calculat: siguranța alimentară + rangul celui care raportează (M1)
+  status     ReportStatus @default(OPEN)
+  createdAt  DateTime     @default(now())
+  resolvedAt DateTime?
+
+  reporter User                @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  decision ModerationDecision?
+
+  @@index([status, priority])
+  @@index([targetType, targetId])
+}
+
+model ModerationDecision {
+  id            String           @id @default(uuid())
+  reportId      String           @unique
+  moderatorId   String
+  action        ModerationAction
+  justification String
+  suspendDays   Int?
+  createdAt     DateTime         @default(now())
+
+  report    Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  moderator User   @relation(fields: [moderatorId], references: [id])
+}
+
+// ───────────────────────────── Provocări (Scenariul 3) ─────────────────────────────
+
+model Sponsor {
+  id           String   @id @default(uuid())
+  name         String
+  contactEmail String?
+  website      String?
+  createdAt    DateTime @default(now())
+
+  challenges Challenge[]
+}
+
+model Challenge {
+  id          String          @id @default(uuid())
+  creatorId   String
+  techniqueId Int?
+  sponsorId   String?
+  title       String
+  description String
+  startsAt    DateTime
+  endsAt      DateTime
+  status      ChallengeStatus @default(DRAFT)
+  approvedAt  DateTime?
+  closedAt    DateTime?
+  createdAt   DateTime        @default(now())
+
+  creator   User              @relation(fields: [creatorId], references: [id])
+  technique Technique?        @relation(fields: [techniqueId], references: [id])
+  sponsor   Sponsor?          @relation(fields: [sponsorId], references: [id])
+  prizes    ChallengePrize[]
+  entries   CookLog[]
+  winners   ChallengeWinner[]
+  badge     Badge?
+
+  @@index([status, endsAt])
+}
+
+model ChallengePrize {
+  id          String @id @default(uuid())
+  challengeId String
+  placeFrom   Int
+  placeTo     Int
+  description String
+
+  challenge Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+}
+
+model ChallengeWinner {
+  challengeId    String
+  userId         String
+  cookLogId      String   @unique
+  place          Int
+  contactConsent Boolean  @default(false) // acceptă să fie contactat de sponsor
+  createdAt      DateTime @default(now())
+
+  challenge Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cookLog   CookLog   @relation(fields: [cookLogId], references: [id], onDelete: Cascade)
+
+  @@id([challengeId, place])
+}
+
+model WeeklyRecipe {
+  id        String   @id @default(uuid())
+  recipeId  String
+  weekStart DateTime @unique @db.Date
+  createdAt DateTime @default(now())
+
+  recipe Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+}
+
+// ───────────────────────────── Notificări și audit ─────────────────────────────
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  type      NotificationType
+  message   String
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+}
+
+// Jurnal al acțiunilor influencerilor și adminilor (Q8)
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  action     String
+  targetType String?
+  targetId   String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, createdAt])
+}
