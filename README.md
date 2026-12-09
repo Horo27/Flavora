@@ -9,6 +9,8 @@ Proiect la disciplina Ingineria Programării (FMI, UniBuc), Echipa 26: Năstase 
 - Regulile de punctare: [docs/gamification.md](docs/gamification.md)
 - **Stadiul proiectului și pașii următori: [PROGRESS.md](PROGRESS.md)**
 
+> **Ești nou în proiect?** Începe cu secțiunea „Ești nou în proiect? Începe aici” din [PROGRESS.md](PROGRESS.md): instalarea, ce să citești, cum lucrăm și capcanele cunoscute. Planurile pentru Sprinturile 4–6 sunt în secțiunea 8 a aceluiași fișier.
+
 ## Stack
 
 | Componentă | Tehnologie |
