@@ -63,6 +63,7 @@ const DESCRIPTION_MAX = 2000; // ca în server (help/schemas.ts)
         @for (r of items(); track r.id) {
           <app-help-request-card
             [request]="r"
+            [share]="share()"
             [recipeIsMine]="recipeIsMine()"
             [canWrite]="canWrite()"
             [highlighted]="r.id === highlightId()"

@@ -6,11 +6,16 @@ import { env } from './config/env.js';
 import { UPLOADS_DIR } from './lib/storage/index.js';
 import { prisma } from './lib/prisma.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import adminRoutes from './modules/admin/routes.js';
 import authRoutes from './modules/auth/routes.js';
+import collectionRoutes from './modules/collections/routes.js';
 import cookingRoutes from './modules/cooking/routes.js';
 import gamificationRoutes from './modules/gamification/routes.js';
 import helpRoutes from './modules/help/routes.js';
+import moderationRoutes from './modules/moderation/routes.js';
 import recipeRoutes from './modules/recipes/routes.js';
+import reportRoutes from './modules/reports/routes.js';
+import socialRoutes from './modules/social/routes.js';
 import taxonomyRoutes from './modules/taxonomy/routes.js';
 import userRoutes from './modules/users/routes.js';
 
@@ -38,8 +43,13 @@ export function createApp() {
   api.use('/users', userRoutes);
   api.use('/recipes', recipeRoutes);
   api.use('/gamification', gamificationRoutes);
+  api.use('/collections', collectionRoutes);
+  api.use('/reports', reportRoutes);
+  api.use('/moderation', moderationRoutes);
+  api.use('/admin', adminRoutes);
   api.use('/', cookingRoutes); // /recipes/:id/cooked, /cooked/:id
   api.use('/', helpRoutes); // /recipes/:id/help, /help/:id/answers, /answers/:id/useful
+  api.use('/', socialRoutes); // /recipes/:id/like, /recipes/:id/comments, /comments/:id
   api.use('/', taxonomyRoutes); // /categories, /techniques, /ingredients
 
   app.use('/api/v1', api);

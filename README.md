@@ -59,10 +59,12 @@ npm start              # http://localhost:4200 (cu proxy pentru /api către :300
 
 Parola pentru toate conturile este `Flavora2026`.
 
+Seed-ul nu schimbă conturile care există deja: dacă în baza ta `cristina` e încă INFLUENCER (dintr-un seed mai vechi), adminul îi poate retrage rolul din `/admin` → Conturi.
+
 | Utilizator | Rol | Din scenariul |
 |---|---|---|
-| `admin` | ADMIN | 3 |
-| `cristina` | INFLUENCER | 3 |
+| `admin` | ADMIN (panoul `/admin`) | 3 |
+| `cristina` | USER, rang Bucătar-șef: adminul o numește Influencer în demo, apoi moderează în `/moderare` | 3 |
 | `ana` | USER (autoarea ciorbei rădăuțene) | 2 |
 | `ioana` | USER, rang Sous-chef | 2 |
 | `andrei` | USER nou | 1 |

@@ -60,7 +60,12 @@ import { apiErrorMessage } from '../../shared/errors';
 
       <h2 class="error-text">Ștergerea contului</h2>
       <p class="muted">
-        Contul, rețetele, fotografiile, comentariile și punctele tale vor fi șterse definitiv. Acțiunea nu poate fi anulată.
+        Datele tale personale, rețetele private, fotografiile din „Am gătit-o” și din cererile de ajutor, comentariile, aprecierile,
+        colecțiile și punctele se șterg definitiv. Acțiunea nu poate fi anulată.
+      </p>
+      <p class="muted">
+        Rețetele publice și cele „doar cu link” rămân pe Flavora, fără numele tău (autor: „Cont șters”), ca să nu dispară ce au gătit
+        alții după ele. Dacă vrei să dispară și ele, șterge-le înainte.
       </p>
       <form [formGroup]="deleteForm" (ngSubmit)="deleteAccount()" class="stack">
         <mat-form-field>
@@ -137,7 +142,7 @@ export class SettingsPage {
   }
 
   protected deleteAccount() {
-    if (!confirm('Ești sigur? Contul și toate datele tale vor fi șterse definitiv.')) return;
+    if (!confirm('Ești sigur? Contul tău va fi șters definitiv. Rețetele publice rămân, fără numele tău.')) return;
     this.users.deleteMe(this.deleteForm.getRawValue().password).subscribe({
       next: () => {
         this.auth.clear();

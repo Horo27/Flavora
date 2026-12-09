@@ -7,7 +7,7 @@
 import argon2 from 'argon2';
 import { prisma } from '../src/lib/prisma.js';
 import { slugify } from '../src/lib/slug.js';
-import { rankForPoints, TECHNIQUE_BADGE_THRESHOLDS } from '../src/modules/gamification/rules.js';
+import { rankForPoints, techniqueBadges } from '../src/modules/gamification/rules.js';
 import { award, checkTechniqueBadges } from '../src/modules/gamification/service.js';
 import type { Difficulty, Role, Unit } from '../src/generated/prisma/enums.js';
 
@@ -64,7 +64,8 @@ const INGREDIENTS: [string, boolean, number | null, number | null][] = [
 
 const USERS: { username: string; displayName: string; role: Role; points: number; bio: string }[] = [
   { username: 'admin', displayName: 'Administrator Flavora', role: 'ADMIN', points: 0, bio: 'Contul echipei Flavora.' },
-  { username: 'cristina', displayName: 'Cristina', role: 'INFLUENCER', points: 2400, bio: 'Pâine de casă și patiserie.' },
+  // USER: în Scenariul 3, adminul o numește Influencer (are rangul Bucătar-șef).
+  { username: 'cristina', displayName: 'Cristina', role: 'USER', points: 2400, bio: 'Pâine de casă și patiserie.' },
   { username: 'ana', displayName: 'Ana', role: 'USER', points: 420, bio: 'Rețete tradiționale din Bucovina.' },
   { username: 'ioana', displayName: 'Ioana', role: 'USER', points: 950, bio: 'Gătesc de 10 ani, ajut cu drag.' },
   { username: 'andrei', displayName: 'Andrei', role: 'USER', points: 0, bio: 'Student, abia am început să gătesc.' },
@@ -214,14 +215,7 @@ async function main() {
       update: { name, description },
       create: { name, slug: slugify(name), description },
     });
-    const tiers = [['BRONZE', 'bronz'], ['SILVER', 'argint'], ['GOLD', 'aur']] as const;
-    for (const [tier, label] of tiers) {
-      const data = {
-        kind: 'TECHNIQUE' as const,
-        name: `${name} – ${label}`,
-        description: `${TECHNIQUE_BADGE_THRESHOLDS[tier]} rețete gătite cu tehnica „${name}”`,
-        threshold: TECHNIQUE_BADGE_THRESHOLDS[tier],
-      };
+    for (const { tier, data } of techniqueBadges(name)) {
       await prisma.badge.upsert({
         where: { techniqueId_tier: { techniqueId: technique.id, tier } },
         update: data,

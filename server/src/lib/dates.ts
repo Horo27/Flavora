@@ -23,3 +23,22 @@ export function startOfMonth(now = new Date(), timeZone = APP_TIME_ZONE): Date {
   // Ora de vară nu se schimbă niciodată pe 1 ale lunii la miezul nopții, deci offsetul de atunci e corect.
   return new Date(midnightAsUtc - zoneOffsetMs(new Date(midnightAsUtc), timeZone));
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Începutul ferestrei glisante de 24 de ore folosite la limitele zilnice („Am gătit-o”, aprecieri):
+ * nu ziua calendaristică, ca să nu poți strânge dublul limitei în jurul miezului nopții.
+ */
+export function last24Hours(now = new Date()): Date {
+  return new Date(now.getTime() - DAY_MS);
+}
+
+const DATE_TIME_FORMAT = new Intl.DateTimeFormat('ro-RO', {
+  day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: APP_TIME_ZONE,
+});
+
+/** „12 decembrie 2026 la 14:30”, după ora României (ex. până când e suspendat un cont). */
+export function formatDateTime(at: Date): string {
+  return DATE_TIME_FORMAT.format(at);
+}

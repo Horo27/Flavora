@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import argon2 from 'argon2';
 import type { z } from 'zod';
+import { audit } from '../../lib/audit.js';
 import { conflict, notFound, unauthorized } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
 import { storage } from '../../lib/storage/index.js';
@@ -33,15 +34,32 @@ export async function setAvatar(userId: string, file: { buffer: Buffer; mimetype
 
 /**
  * Ștergerea contului împreună cu datele personale (U1, GDPR art. 17).
- * Conținutul creat de utilizator este șters; rândul din `users` este anonimizat (nu șters),
- * pentru că deciziile de moderare, provocările și jurnalul de audit trebuie să rămână consistente.
+ * Rândul din `users` este anonimizat (nu șters), pentru că deciziile de moderare, provocările
+ * și jurnalul de audit trebuie să rămână consistente.
+ *
+ * Varianta B (Sprint 4): rețetele publice și „doar cu link” rămân, cu autorul „Cont șters”, ca
+ * „Am gătit-o”-urile, cererile de ajutor, comentariile și punctele altora pe ele să nu dispară.
+ * Rețetele private se șterg: fizic, dacă nimeni altcineva nu are conținut pe ele, altfel logic
+ * (`DELETED`, fără poze). Restul conținutului propriu (aprecieri, comentarii, „Am gătit-o” etc.) se șterge.
  */
 export async function deleteAccount(userId: string, password: string) {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user || user.deletedAt) throw notFound();
   if (!(await argon2.verify(user.passwordHash, password))) throw unauthorized('Parola este greșită');
 
-  const images = await prisma.recipeImage.findMany({ where: { recipe: { authorId: userId } }, select: { storageId: true } });
+  const others = { userId: { not: userId } };
+  const privateRecipes = await prisma.recipe.findMany({
+    where: { authorId: userId, visibility: 'PRIVATE' },
+    select: {
+      id: true,
+      images: { select: { storageId: true } },
+      _count: { select: { cookLogs: { where: others }, helpRequests: { where: others }, comments: { where: others } } },
+    },
+  });
+  const usedByOthers = (r: (typeof privateRecipes)[number]) => r._count.cookLogs + r._count.helpRequests + r._count.comments > 0;
+  const removable = privateRecipes.filter((r) => !usedByOthers(r)).map((r) => r.id);
+  const kept = privateRecipes.filter(usedByOthers).map((r) => r.id);
+  const images = privateRecipes.flatMap((r) => r.images);
   const cookPhotos = await prisma.cookLog.findMany({
     where: { userId, photoStorageId: { not: null } },
     select: { photoStorageId: true },
@@ -60,7 +78,9 @@ export async function deleteAccount(userId: string, password: string) {
     await tx.helpAnswer.deleteMany({ where: { userId } });
     await tx.helpRequest.deleteMany({ where: { userId } });
     await tx.cookLog.deleteMany({ where: { userId } });
-    await tx.recipe.deleteMany({ where: { authorId: userId } });
+    await tx.recipe.deleteMany({ where: { id: { in: removable } } });
+    await tx.recipeImage.deleteMany({ where: { recipeId: { in: kept } } });
+    await tx.recipe.updateMany({ where: { id: { in: kept } }, data: { status: 'DELETED' } });
     await tx.comment.deleteMany({ where: { userId } });
     await tx.like.deleteMany({ where: { userId } });
     await tx.collection.deleteMany({ where: { userId } });
@@ -83,6 +103,15 @@ export async function deleteAccount(userId: string, password: string) {
         role: 'USER',
         deletedAt: new Date(),
       },
+    });
+    const publicRecipes = await tx.recipe.count({ where: { authorId: userId, visibility: { not: 'PRIVATE' }, status: { not: 'DELETED' } } });
+    // fără date personale în jurnal: doar cifrele
+    await audit(tx, {
+      actorId: userId,
+      action: 'ACCOUNT_DELETED',
+      targetType: 'User',
+      targetId: userId,
+      metadata: { recipesKept: publicRecipes, privateRecipesDeleted: privateRecipes.length },
     });
     const affected = [...new Set([...likedRecipeIds, ...cookedRecipeIds])];
     for (const recipeId of affected) {

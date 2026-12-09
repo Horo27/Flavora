@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { requireAuth } from '../../middleware/auth.js';
+import { requireAuth, requireAuthAllowSuspended } from '../../middleware/auth.js';
 import { badRequest } from '../../lib/errors.js';
 import { assertImageSignature, imageUpload } from '../../lib/upload.js';
 import { ChangePasswordBody, DeleteAccountBody, UpdateProfileBody } from './schemas.js';
@@ -27,7 +27,8 @@ router.post('/me/avatar', requireAuth, imageUpload.single('image'), async (req, 
   res.json({ user: toPrivateUser(user) });
 });
 
-router.delete('/me', requireAuth, async (req, res) => {
+// Și un cont suspendat își poate șterge contul (GDPR).
+router.delete('/me', requireAuthAllowSuspended, async (req, res) => {
   const { password } = DeleteAccountBody.parse(req.body);
   await users.deleteAccount(req.user!.id, password);
   res.clearCookie(REFRESH_COOKIE, { path: '/api/v1/auth' });

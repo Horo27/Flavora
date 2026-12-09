@@ -12,8 +12,13 @@ import { rankForPoints } from './rules.js';
 
 export type Tx = Prisma.TransactionClient;
 
-/** Ce a generat o tranzacție de puncte; după (sourceType, sourceId) se retrag punctele. */
-export type PointSourceType = 'CookLog' | 'HelpAnswer' | 'Seed';
+/**
+ * Ce a generat o tranzacție de puncte; după (sourceType, sourceId) se retrag punctele.
+ * La 'Like', sourceId = likeSourceId(userId, recipeId), pentru că Like are cheie compusă.
+ */
+export type PointSourceType = 'CookLog' | 'HelpAnswer' | 'Like' | 'Seed';
+
+export const likeSourceId = (userId: string, recipeId: string) => `${userId}:${recipeId}`;
 
 export type AwardInput = {
   userId: string;
@@ -59,6 +64,9 @@ export async function recomputeUser(tx: Tx, userId: string): Promise<UserStandin
 }
 
 export async function award(tx: Tx, input: AwardInput): Promise<UserStanding> {
+  // Rețetele publice ale unui cont șters rămân (Varianta B), dar contul nu mai primește puncte pentru ele.
+  const target = await tx.user.findUniqueOrThrow({ where: { id: input.userId }, select: { deletedAt: true, points: true, rank: true } });
+  if (target.deletedAt) return { points: target.points, rank: target.rank, rankChanged: false };
   await tx.pointTransaction.create({
     data: {
       userId: input.userId,

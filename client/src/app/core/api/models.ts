@@ -106,6 +106,10 @@ export interface RecipeDetail extends Omit<RecipeSummary, 'coverUrl'> {
   usefulTips: UsefulTip[];
   /** cererile de ajutor vizibile, pentru eticheta tabului „Ajutor (N)” */
   helpRequestsCount: number;
+  /** false pentru vizitatorii neautentificați (U6) */
+  likedByMe: boolean;
+  /** comentariile vizibile, pentru eticheta tabului „Comentarii (N)” */
+  commentsCount: number;
   isAuthor: boolean;
   updatedAt: string;
 }
@@ -253,6 +257,194 @@ export interface Progress {
   techniques: TechniqueProgress[];
   /** ultimele 20 de tranzacții, cele mai noi primele */
   transactions: PointHistoryItem[];
+}
+
+// ───────────── Social (U6): social/ în server ─────────────
+
+/** Răspunsul la PUT și DELETE /recipes/:id/like. */
+export interface LikeResult {
+  liked: boolean;
+  likesCount: number;
+}
+
+export interface RecipeComment {
+  id: string;
+  recipeId: string;
+  text: string;
+  author: PublicUser;
+  createdAt: string;
+}
+
+// ───────────── Colecții (U7): collections/ în server ─────────────
+
+export interface CollectionSummary {
+  id: string;
+  name: string;
+  /** doar rețetele pe care proprietarul le mai poate vedea (vizibile, publice sau ale lui) */
+  recipesCount: number;
+  /** poza rețetei salvate cel mai recent */
+  coverUrl: string | null;
+  createdAt: string;
+  /** doar când lista e cerută cu ?recipeId= */
+  containsRecipe?: boolean;
+}
+
+export interface CollectionDetail {
+  collection: CollectionSummary;
+  /** cele salvate cel mai recent primele */
+  recipes: Paginated<RecipeSummary>;
+}
+
+// ───────────── Raportări (U16, M1): reports/ în server ─────────────
+
+export type ReportTarget = 'RECIPE' | 'COOK_LOG' | 'COMMENT' | 'HELP_REQUEST' | 'HELP_ANSWER' | 'USER';
+export type ReportReason = 'FOOD_SAFETY' | 'COPYRIGHT' | 'ABUSE' | 'SPAM' | 'OTHER';
+export type ReportStatus = 'OPEN' | 'RESOLVED' | 'DISMISSED';
+
+export interface ReportInput {
+  targetType: ReportTarget;
+  targetId: string;
+  reason: ReportReason;
+  /** obligatoriu la OTHER, cel mult 1000 de caractere */
+  details?: string;
+  /** token-ul rețetelor „doar cu link” */
+  share?: string;
+}
+
+export interface Report {
+  id: string;
+  targetType: ReportTarget;
+  targetId: string;
+  reason: ReportReason;
+  details: string | null;
+  status: ReportStatus;
+  createdAt: string;
+}
+
+// ───────────── Moderare (M1, M2, M4): moderation/ în server ─────────────
+
+export type ModerationAction = 'KEEP' | 'HIDE' | 'DELETE' | 'WARN_AUTHOR' | 'SUSPEND_USER';
+export type ContentStatus = 'VISIBLE' | 'HIDDEN' | 'DELETED';
+
+/** Previzualizarea țintei unei raportări (reports/targets.ts). */
+export interface TargetPreview {
+  /** titlul rețetei sau numele utilizatorului */
+  title: string;
+  text: string | null;
+  photoUrl: string | null;
+  author: PublicUser;
+  /** calea din aplicație, cu ?tab= și ?share= unde e cazul */
+  link: string;
+}
+
+export interface QueueReport {
+  id: string;
+  reason: ReportReason;
+  details: string | null;
+  priority: number;
+  createdAt: string;
+}
+
+/** Raportările deschise pe aceeași țintă. */
+export interface QueueGroup {
+  targetType: ReportTarget;
+  targetId: string;
+  priority: number;
+  reportsCount: number;
+  /** motivele distincte, de la cel mai grav */
+  reasons: ReportReason[];
+  oldestAt: string;
+  /** raportarea pe care se ia decizia; decizia le închide pe toate din grup */
+  reportId: string;
+  reports: QueueReport[];
+  /** null dacă ținta nu mai există */
+  target: { status: ContentStatus | null; preview: TargetPreview } | null;
+}
+
+export interface DecisionInput {
+  action: ModerationAction;
+  /** cel puțin 10 caractere */
+  justification: string;
+  /** 1–30, doar la SUSPEND_USER */
+  suspendDays?: number;
+}
+
+export interface DecisionResult {
+  decision: {
+    id: string;
+    reportId: string;
+    action: ModerationAction;
+    justification: string;
+    suspendDays: number | null;
+    createdAt: string;
+  };
+  closedReports: number;
+}
+
+// ───────────── Panoul administratorului (A1, A2, Q8): admin/ în server ─────────────
+
+/** Un cont, cum îl vede administratorul. E-mailul apare doar aici. */
+export interface AdminUser {
+  id: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+  email: string;
+  role: Role;
+  rank: Rank;
+  rankLabel: string;
+  points: number;
+  /** null dacă nu e suspendat (sau dacă suspendarea a expirat) */
+  suspendedUntil: string | null;
+  createdAt: string;
+}
+
+export type CatalogKind = 'categories' | 'techniques' | 'ingredients';
+
+/** Un element din catalog, cu numărul de rețete care îl folosesc. */
+export interface CatalogItem {
+  id: number;
+  name: string;
+  slug: string;
+  recipesCount: number;
+  /** doar la tehnici */
+  description?: string | null;
+  /** doar la ingrediente */
+  isStaple?: boolean;
+  gramsPerMl?: number | null;
+  gramsPerPiece?: number | null;
+}
+
+export interface CatalogInput {
+  name?: string;
+  description?: string | null;
+  isStaple?: boolean;
+  gramsPerMl?: number | null;
+  gramsPerPiece?: number | null;
+}
+
+export type AuditAction =
+  | 'MODERATION_DECISION'
+  | 'ROLE_CHANGED'
+  | 'USER_SUSPENDED'
+  | 'USER_UNSUSPENDED'
+  | 'CATALOG_CREATED'
+  | 'CATALOG_UPDATED'
+  | 'CATALOG_DELETED'
+  | 'ACCOUNT_DELETED';
+
+/** O intrare din jurnalul de audit (Q8). */
+export interface AuditEntry {
+  id: string;
+  action: AuditAction;
+  actor: { id: string; username: string; displayName: string } | null;
+  /** ex. User, Category, COOK_LOG */
+  targetType: string | null;
+  targetId: string | null;
+  /** numele de acum al țintei; null dacă nu mai există */
+  target: { title: string; author: string | null; link: string | null } | null;
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
 }
 
 export interface ApiErrorBody {

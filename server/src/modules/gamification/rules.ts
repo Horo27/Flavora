@@ -3,7 +3,7 @@
  * Deocamdată (A3 este în lista de rezervă) le stabilește echipa direct în acest fișier.
  * Sprint 3 implementează serviciul care le aplică (gamification.service.ts).
  */
-import type { Difficulty, Rank } from '../../generated/prisma/enums.js';
+import type { Difficulty, Rank, ReportReason } from '../../generated/prisma/enums.js';
 
 export const POINTS = {
   cookedRecipe: { EASY: 10, MEDIUM: 15, HARD: 20 } satisfies Record<Difficulty, number>,
@@ -39,5 +39,40 @@ export function rankForPoints(points: number): Rank {
   return current;
 }
 
+/**
+ * Prioritatea unei raportări (M1), calculată la creare: valoarea motivului, plus un bonus dacă
+ * raportorul are cel puțin rangul Bucătar (RANKS promite asta). Coada de moderare o ordonează descrescător.
+ */
+export const REPORT_PRIORITY = {
+  reason: { FOOD_SAFETY: 100, COPYRIGHT: 50, ABUSE: 50, SPAM: 20, OTHER: 10 } satisfies Record<ReportReason, number>,
+  trustedReporterBonus: 20,
+  trustedReporterMinRank: 'BUCATAR' satisfies Rank,
+} as const;
+
+const rankIndex = (rank: Rank) => RANKS.findIndex((r) => r.rank === rank);
+
+export function reportPriority(reason: ReportReason, reporterRank: Rank): number {
+  const trusted = rankIndex(reporterRank) >= rankIndex(REPORT_PRIORITY.trustedReporterMinRank);
+  return REPORT_PRIORITY.reason[reason] + (trusted ? REPORT_PRIORITY.trustedReporterBonus : 0);
+}
+
 /** Câte „Am gătit-o” reușite cu o tehnică sunt necesare pentru fiecare nivel de insignă. */
 export const TECHNIQUE_BADGE_THRESHOLDS = { BRONZE: 1, SILVER: 5, GOLD: 15 } as const;
+
+const BADGE_TIER_NAMES = { BRONZE: 'bronz', SILVER: 'argint', GOLD: 'aur' } as const;
+
+/** Cele trei insigne ale unei tehnici (bronz, argint, aur): în seed și la crearea unei tehnici din panou (A2). */
+export function techniqueBadges(technique: string) {
+  return (Object.keys(TECHNIQUE_BADGE_THRESHOLDS) as (keyof typeof TECHNIQUE_BADGE_THRESHOLDS)[]).map((tier) => {
+    const threshold = TECHNIQUE_BADGE_THRESHOLDS[tier];
+    return {
+      tier,
+      data: {
+        kind: 'TECHNIQUE' as const,
+        name: `${technique} – ${BADGE_TIER_NAMES[tier]}`,
+        description: `${threshold === 1 ? '1 rețetă gătită' : `${threshold} rețete gătite`} cu tehnica „${technique}”`,
+        threshold,
+      },
+    };
+  });
+}

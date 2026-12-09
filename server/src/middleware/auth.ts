@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
-import { forbidden, unauthorized } from '../lib/errors.js';
+import { formatDateTime } from '../lib/dates.js';
+import { AppError, forbidden, unauthorized } from '../lib/errors.js';
 import { prisma } from '../lib/prisma.js';
 import { verifyAccessToken } from '../modules/auth/tokens.js';
 import type { Role } from '../generated/prisma/enums.js';
@@ -45,8 +46,19 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
   const user = await resolveUser(req);
   if (!user) throw unauthorized();
   if (req.method !== 'GET' && isSuspended(user)) {
-    throw forbidden(`Contul este suspendat până la ${user.suspendedUntil!.toISOString()}`);
+    throw new AppError(403, 'SUSPENDED', `Contul tău este suspendat până la ${formatDateTime(user.suspendedUntil!)}. Poți citi, dar nu poți publica sau modifica nimic.`);
   }
+  req.user = user;
+  next();
+}
+
+/**
+ * Ca requireAuth, dar lasă și conturile suspendate. Doar pentru ștergerea contului:
+ * dreptul la ștergerea datelor (GDPR, U1) nu se suspendă.
+ */
+export async function requireAuthAllowSuspended(req: Request, _res: Response, next: NextFunction) {
+  const user = await resolveUser(req);
+  if (!user) throw unauthorized();
   req.user = user;
   next();
 }
