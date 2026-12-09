@@ -44,6 +44,20 @@ Valorile de mai jos sunt definite în cod, în [`server/src/modules/gamification
 | Sous-chef | 800 | propui rețeta săptămânii (U17) |
 | Bucătar-șef | 2000 | poți fi numit Influencer de administrator (A1) |
 
+## Prioritatea raportărilor (M1)
+
+Fiecare raportare primește la creare o prioritate, după care coada de moderare o ordonează (descrescător, apoi cele mai vechi primele). Formula e `REPORT_PRIORITY` / `reportPriority` din `rules.ts`:
+
+| Motiv | Prioritate |
+|---|---|
+| Pericol pentru sănătate (`FOOD_SAFETY`) | 100 |
+| Drepturi de autor (`COPYRIGHT`) | 50 |
+| Limbaj jignitor sau hărțuire (`ABUSE`) | 50 |
+| Spam sau reclamă (`SPAM`) | 20 |
+| Altceva (`OTHER`, cu detalii obligatorii) | 10 |
+
+Dacă raportorul are cel puțin rangul **Bucătar**, se adaugă **+20**. Prioritatea se calculează o singură dată, la creare: dacă raportorul urcă ulterior în rang, raportările lui vechi nu se schimbă.
+
 ## Insigne pe tehnici
 
 Fiecare tehnică (Prăjire, Coacere, Frământare etc.) are trei niveluri de insignă, acordate după numărul de „Am gătit-o” reușite la rețete care folosesc tehnica respectivă:

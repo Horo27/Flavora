@@ -1,4 +1,6 @@
-import type { BadgeTier, Difficulty, FridgeRecipe, NoPointsReason, PointReason, Unit, Visibility } from '../core/api/models';
+import type {
+  BadgeTier, Difficulty, FridgeRecipe, NoPointsReason, PointReason, ReportReason, ReportTarget, Unit, Visibility,
+} from '../core/api/models';
 
 export const DIFFICULTY_LABELS: Record<Difficulty, string> = { EASY: 'Ușor', MEDIUM: 'Mediu', HARD: 'Greu' };
 export const DIFFICULTIES = Object.keys(DIFFICULTY_LABELS) as Difficulty[];
@@ -78,6 +80,26 @@ export const NO_POINTS_REASON_LABELS: Record<NoPointsReason, string> = {
   OWN_RECIPE: 'Nu primești puncte pentru propria rețetă',
   ALREADY_REWARDED: 'Ai primit deja puncte pentru rețeta asta',
   DAILY_LIMIT: 'Ai atins limita de rețete punctate în 24 de ore',
+};
+
+/** Motivele raportării (U16), în ordinea din dialog: întâi cele mai grave. */
+export const REPORT_REASON_LABELS: Record<ReportReason, { label: string; hint: string }> = {
+  FOOD_SAFETY: { label: 'Pericol pentru sănătate', hint: 'Ingrediente sau instrucțiuni care pot face rău' },
+  ABUSE: { label: 'Limbaj jignitor sau hărțuire', hint: 'Insulte, amenințări, conținut ofensator' },
+  SPAM: { label: 'Spam sau reclamă', hint: 'Conținut fără legătură cu rețeta, linkuri promoționale' },
+  COPYRIGHT: { label: 'Drepturi de autor', hint: 'Text sau poze copiate fără permisiune' },
+  OTHER: { label: 'Altceva', hint: 'Descrie problema mai jos' },
+};
+export const REPORT_REASONS = Object.keys(REPORT_REASON_LABELS) as ReportReason[];
+
+/** Ce raportezi, în titlul dialogului: „Raportează rețeta”. */
+export const REPORT_TARGET_LABELS: Record<ReportTarget, string> = {
+  RECIPE: 'rețeta',
+  COOK_LOG: 'acest „Am gătit-o”',
+  COMMENT: 'comentariul',
+  HELP_REQUEST: 'cererea de ajutor',
+  HELP_ANSWER: 'răspunsul',
+  USER: 'profilul',
 };
 
 export const BADGE_TIER_LABELS: Record<BadgeTier, string> = { BRONZE: 'bronz', SILVER: 'argint', GOLD: 'aur' };

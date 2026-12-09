@@ -9,12 +9,13 @@ import { CookingApi } from '../../core/api/cooking.api';
 import type { CookLog, Paginated } from '../../core/api/models';
 import { AuthService } from '../../core/auth/auth.service';
 import { apiErrorMessage } from '../../shared/errors';
+import { ReportMenu } from '../../shared/report-menu';
 import { formatDate } from '../../shared/labels';
 
 /** Tabul „Am gătit-o” (U9): pozele și notele celor care au gătit rețeta, cele mai noi primele. */
 @Component({
   selector: 'app-cooked-tab',
-  imports: [RouterLink, MatButtonModule, MatIconModule, MatProgressSpinnerModule],
+  imports: [RouterLink, MatButtonModule, MatIconModule, MatProgressSpinnerModule, ReportMenu],
   template: `
     @if (logs.error()) {
       <p class="error-text">Nu am putut încărca lista. Încearcă din nou.</p>
@@ -35,9 +36,12 @@ import { formatDate } from '../../shared/labels';
               @if (log.note) {
                 <p class="note">„{{ log.note }}”</p>
               }
-              <p class="meta">
-                <a [routerLink]="['/u', log.author.username]">{{ log.author.displayName }}</a> · {{ date(log.createdAt) }}
-              </p>
+              <div class="meta-row">
+                <p class="meta">
+                  <a [routerLink]="['/u', log.author.username]">{{ log.author.displayName }}</a> · {{ date(log.createdAt) }}
+                </p>
+                <app-report-menu targetType="COOK_LOG" [targetId]="log.id" [authorId]="log.author.id" [share]="share()" />
+              </div>
               @if (log.author.id === auth.user()?.id) {
                 <button mat-button class="delete" (click)="remove(log)" [disabled]="deleting() === log.id">
                   <mat-icon>delete</mat-icon> Șterge
@@ -63,6 +67,7 @@ import { formatDate } from '../../shared/labels';
     .photo mat-icon { font-size: 40px; width: 40px; height: 40px; color: var(--mat-sys-on-secondary-container); }
     .body { padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
     .note { margin: 0; white-space: pre-line; }
+    .meta-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .meta { margin: 0; color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-small); }
     .delete { align-self: flex-start; min-height: 44px; color: var(--mat-sys-error); }
     .more { display: block; margin: 16px auto 0; min-height: 44px; }

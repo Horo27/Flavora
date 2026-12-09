@@ -295,6 +295,32 @@ export interface CollectionDetail {
   recipes: Paginated<RecipeSummary>;
 }
 
+// ───────────── Raportări (U16, M1): reports/ în server ─────────────
+
+export type ReportTarget = 'RECIPE' | 'COOK_LOG' | 'COMMENT' | 'HELP_REQUEST' | 'HELP_ANSWER' | 'USER';
+export type ReportReason = 'FOOD_SAFETY' | 'COPYRIGHT' | 'ABUSE' | 'SPAM' | 'OTHER';
+export type ReportStatus = 'OPEN' | 'RESOLVED' | 'DISMISSED';
+
+export interface ReportInput {
+  targetType: ReportTarget;
+  targetId: string;
+  reason: ReportReason;
+  /** obligatoriu la OTHER, cel mult 1000 de caractere */
+  details?: string;
+  /** token-ul rețetelor „doar cu link” */
+  share?: string;
+}
+
+export interface Report {
+  id: string;
+  targetType: ReportTarget;
+  targetId: string;
+  reason: ReportReason;
+  details: string | null;
+  status: ReportStatus;
+  createdAt: string;
+}
+
 export interface ApiErrorBody {
   error: { code: string; message: string; details?: Record<string, string[]> | unknown };
 }

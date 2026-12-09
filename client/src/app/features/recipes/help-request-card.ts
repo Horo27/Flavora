@@ -12,6 +12,7 @@ import { HelpApi } from '../../core/api/help.api';
 import type { HelpAnswer, HelpRequest } from '../../core/api/models';
 import { AuthService } from '../../core/auth/auth.service';
 import { apiErrorMessage } from '../../shared/errors';
+import { ReportMenu } from '../../shared/report-menu';
 import { usefulTipMessage } from '../../shared/gamification';
 import { formatDate } from '../../shared/labels';
 
@@ -21,16 +22,19 @@ const ANSWER_MAX = 2000; // ca în server (help/schemas.ts)
 /** O cerere de ajutor (U10), cu răspunsurile ei și butonul „Marchează ca sfat util” pentru autorul rețetei (U11). */
 @Component({
   selector: 'app-help-request-card',
-  imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, MatIconModule],
+  imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, MatIconModule, ReportMenu],
   template: `
     @let r = request();
     <article class="request" [class.highlight]="highlighted()">
-      <p class="meta">
-        <a [routerLink]="['/u', r.author.username]">{{ r.author.displayName }}</a> · {{ date(r.createdAt) }}
-        @if (r.fromFailedCook) {
-          <span class="tag">Nu i-a ieșit</span>
-        }
-      </p>
+      <div class="meta-row">
+        <p class="meta">
+          <a [routerLink]="['/u', r.author.username]">{{ r.author.displayName }}</a> · {{ date(r.createdAt) }}
+          @if (r.fromFailedCook) {
+            <span class="tag">Nu i-a ieșit</span>
+          }
+        </p>
+        <app-report-menu targetType="HELP_REQUEST" [targetId]="r.id" [authorId]="r.author.id" [share]="share()" />
+      </div>
       @if (r.photoUrl) {
         <img class="photo" [src]="r.photoUrl" alt="Poza atașată la cerere" loading="lazy" />
       }
@@ -44,9 +48,12 @@ const ANSWER_MAX = 2000; // ca în server (help/schemas.ts)
                 <p class="useful-label"><mat-icon inline>lightbulb</mat-icon> Sfat util</p>
               }
               <p class="text">{{ a.text }}</p>
-              <p class="meta">
-                <a [routerLink]="['/u', a.author.username]">{{ a.author.displayName }}</a> · {{ a.author.rankLabel }} · {{ date(a.createdAt) }}
-              </p>
+              <div class="meta-row">
+                <p class="meta">
+                  <a [routerLink]="['/u', a.author.username]">{{ a.author.displayName }}</a> · {{ a.author.rankLabel }} · {{ date(a.createdAt) }}
+                </p>
+                <app-report-menu targetType="HELP_ANSWER" [targetId]="a.id" [authorId]="a.author.id" [share]="share()" />
+              </div>
               @if (recipeIsMine() && !a.isUsefulTip && a.author.id !== auth.user()?.id) {
                 <button mat-stroked-button class="mark" (click)="markUseful(a)" [disabled]="busy()">
                   <mat-icon>lightbulb</mat-icon> Marchează ca sfat util
@@ -78,6 +85,7 @@ const ANSWER_MAX = 2000; // ca în server (help/schemas.ts)
   styles: `
     .request { padding: 16px; border-radius: 16px; background: var(--mat-sys-surface-container-low); }
     .request.highlight { outline: 2px solid var(--mat-sys-primary); }
+    .meta-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .meta { margin: 0; color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-small); }
     .tag { margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--mat-sys-error-container); color: var(--mat-sys-on-error-container); }
     .photo { display: block; max-width: 100%; max-height: 280px; margin-top: 12px; border-radius: 12px; object-fit: cover; }
@@ -101,6 +109,8 @@ export class HelpRequestCard {
   protected readonly router = inject(Router);
 
   readonly request = input.required<HelpRequest>();
+  /** token-ul rețetelor „doar cu link”, pentru raportare */
+  readonly share = input<string>();
   /** utilizatorul curent e autorul rețetei: poate marca sfaturi utile */
   readonly recipeIsMine = input(false);
   /** poate scrie pe rețetă (publică sau a lui) */

@@ -12,6 +12,7 @@ import type { Paginated, RecipeComment } from '../../core/api/models';
 import { SocialApi } from '../../core/api/social.api';
 import { AuthService } from '../../core/auth/auth.service';
 import { apiErrorMessage } from '../../shared/errors';
+import { ReportMenu } from '../../shared/report-menu';
 import { formatDate } from '../../shared/labels';
 
 const COMMENT_MAX = 1000; // ca în server (social/schemas.ts)
@@ -21,6 +22,7 @@ const COMMENT_MAX = 1000; // ca în server (social/schemas.ts)
   selector: 'app-comments-tab',
   imports: [
     ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, MatIconModule, MatProgressSpinnerModule,
+    ReportMenu,
   ],
   template: `
     @if (!auth.isLoggedIn()) {
@@ -49,9 +51,12 @@ const COMMENT_MAX = 1000; // ca în server (social/schemas.ts)
       <ul class="list">
         @for (c of items(); track c.id) {
           <li>
-            <p class="meta">
-              <a [routerLink]="['/u', c.author.username]">{{ c.author.displayName }}</a> · {{ c.author.rankLabel }} · {{ date(c.createdAt) }}
-            </p>
+            <div class="meta-row">
+              <p class="meta">
+                <a [routerLink]="['/u', c.author.username]">{{ c.author.displayName }}</a> · {{ c.author.rankLabel }} · {{ date(c.createdAt) }}
+              </p>
+              <app-report-menu targetType="COMMENT" [targetId]="c.id" [authorId]="c.author.id" [share]="share()" />
+            </div>
             <p class="text">{{ c.text }}</p>
             @if (c.author.id === auth.user()?.id) {
               <button mat-button class="delete" (click)="remove(c)" [disabled]="deleting() === c.id">
@@ -75,6 +80,7 @@ const COMMENT_MAX = 1000; // ca în server (social/schemas.ts)
     .write button { align-self: flex-start; min-height: 44px; }
     .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
     .list li { padding: 12px 16px; border-radius: 16px; background: var(--mat-sys-surface-container-low); }
+    .meta-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .meta { margin: 0 0 4px; color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-small); }
     .text { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
     .delete { min-height: 44px; margin-top: 4px; color: var(--mat-sys-error); }

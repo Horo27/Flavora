@@ -14,6 +14,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { pointsText } from '../../shared/gamification';
 import { countText } from '../../shared/labels';
 import { RecipeCard } from '../../shared/recipe-card';
+import { ReportMenu } from '../../shared/report-menu';
 import { CollectionsTab } from '../collections/collections-tab';
 import { ProgressTab } from './progress-tab';
 
@@ -28,7 +29,7 @@ const TABS = ['retete', 'colectii', 'progres'] as const;
   selector: 'app-profile-page',
   imports: [
     NgTemplateOutlet, RouterLink, RecipeCard, MatButtonModule, MatIconModule, MatChipsModule, MatProgressSpinnerModule,
-    MatTabsModule, CollectionsTab, ProgressTab,
+    MatTabsModule, CollectionsTab, ProgressTab, ReportMenu,
   ],
   template: `
     @if (profile.isLoading()) {
@@ -44,7 +45,10 @@ const TABS = ['retete', 'colectii', 'progres'] as const;
           <div class="avatar placeholder"><mat-icon>person</mat-icon></div>
         }
         <div>
-          <h1>{{ p.displayName }}</h1>
+          <div class="name-row">
+            <h1>{{ p.displayName }}</h1>
+            <app-report-menu targetType="USER" [targetId]="p.id" [authorId]="p.id" />
+          </div>
           <p class="muted">&#64;{{ p.username }} · {{ p.rankLabel }} · {{ pts(p.points) }}</p>
           @if (p.bio) {
             <p>{{ p.bio }}</p>
@@ -99,11 +103,12 @@ const TABS = ['retete', 'colectii', 'progres'] as const;
   styles: `
     .header { display: flex; gap: 24px; align-items: flex-start; }
     .header h1 { margin: 0; }
+    .name-row { display: flex; align-items: center; gap: 4px; }
     .avatar { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
     .placeholder { display: grid; place-items: center; background: var(--mat-sys-secondary-container); }
     .tabs { margin-top: 24px; }
     .tab-body { padding-top: 16px; }
-    @media (max-width: 720px) { .header { flex-direction: column; align-items: center; text-align: center; } }
+    @media (max-width: 720px) { .header { flex-direction: column; align-items: center; text-align: center; } .name-row { justify-content: center; } }
   `,
 })
 export class ProfilePage {

@@ -13,6 +13,7 @@ import { RecipesApi } from '../../core/api/recipes.api';
 import { SocialApi } from '../../core/api/social.api';
 import { AuthService } from '../../core/auth/auth.service';
 import { apiErrorMessage } from '../../shared/errors';
+import { ReportMenu } from '../../shared/report-menu';
 import { rewardMessage } from '../../shared/gamification';
 import { cookedCountText, DIFFICULTY_LABELS, formatMinutes } from '../../shared/labels';
 import { canShareNatively, recipeShareLink } from '../../shared/share';
@@ -37,7 +38,7 @@ const TABS = ['gatit', 'ajutor', 'comentarii'] as const;
   selector: 'app-recipe-detail-page',
   imports: [
     RouterLink, MatButtonModule, MatIconModule, MatChipsModule, MatProgressSpinnerModule, MatTabsModule,
-    CookedTab, CommentsTab, HelpTab, RecipeIngredients, UsefulTips,
+    CookedTab, CommentsTab, HelpTab, RecipeIngredients, ReportMenu, UsefulTips,
   ],
   template: `
     @if (recipe.error()) {
@@ -98,6 +99,7 @@ const TABS = ['gatit', 'ajutor', 'comentarii'] as const;
             <mat-icon>{{ nativeShare ? 'share' : 'link' }}</mat-icon> {{ nativeShare ? 'Distribuie' : 'Copiază linkul' }}
           </button>
         }
+        <app-report-menu targetType="RECIPE" [targetId]="r.id" [authorId]="r.author.id" [share]="share()" />
       </div>
 
       <mat-chip-set aria-label="Categorie și tehnici">
