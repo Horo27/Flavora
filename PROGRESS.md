@@ -4,7 +4,7 @@
 
 Ultima actualizare: **2026-12-09**. Sprint 0 (fundație), Sprint 1 (conturi și rețete), Sprint 2 (descoperire: căutare, „Ce am în frigider”, porții și unități) și Sprint 3 (gamification de bază: „Am gătit-o”, ajutor, sfat util, puncte și progres) sunt terminate. Urmează **Sprint 4 – Social și moderare**.
 
-> **Ramuri:** Sprinturile 2 și 3 sunt pe GitHub în ramura `feature/U9-U12-gamification` (conține și Sprintul 2), cu un PR deschis spre `main`. **Până se face merge, pornește Sprintul 4 din această ramură, nu din `main`**, pentru că `main` are doar Sprinturile 0–1.
+> **Ramuri:** Sprinturile 0–3 sunt toate în `main` (Sprinturile 2 și 3 au intrat prin PR #1). Orice lucru nou pornește dintr-o ramură creată din `main`.
 
 ---
 
@@ -14,7 +14,6 @@ Ultima actualizare: **2026-12-09**. Sprint 0 (fundație), Sprint 1 (conturi și 
 
 ```bash
 git clone https://github.com/Horo27/Flavora.git && cd Flavora
-git checkout feature/U9-U12-gamification   # până se face merge PR-ul Sprinturilor 2–3
 ```
 
 Apoi urmează pașii din secțiunea 2 (sau din [README](README.md)), deschide http://localhost:4200 și intră cu `andrei` / `Flavora2026`.
@@ -39,7 +38,7 @@ Apoi pune portul 55432 în `DATABASE_URL` din `server/.env`, iar în `server/.en
 
 **3. Cum lucrăm** (a mers bine la Sprinturile 2 și 3):
 
-1. O ramură nouă pe sprint sau pe cerință, din cea mai recentă ramură, ex. `git checkout -b feature/U6-U7-social`.
+1. O ramură nouă pe sprint sau pe cerință, din `main` actualizat: `git checkout main && git pull`, apoi ex. `git checkout -b feature/U6-U7-social`.
 2. Un plan scurt în `docs/plan-sprint4.md`: ce intră, deciziile și împărțirea pe părți. Planurile din secțiunea 8 sunt punctul de plecare. La final, planul se șterge, iar ce contează trece aici.
 3. O parte = un commit, cu teste. Înainte de commit: `npm test` în `server`, iar în `client` `npx ng test --watch=false` și `npx ng build`.
 4. Verifică fiecare parte în browser, cu conturile demo, și la lățime de telefon (DevTools → Toggle device toolbar).
