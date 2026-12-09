@@ -1,6 +1,6 @@
 import type {
-  BadgeTier, ContentStatus, Difficulty, FridgeRecipe, ModerationAction, NoPointsReason, PointReason, ReportReason, ReportTarget, Unit,
-  Visibility,
+  BadgeTier, CatalogKind, ContentStatus, Difficulty, FridgeRecipe, ModerationAction, NoPointsReason, PointReason, ReportReason, ReportTarget,
+  Role, Unit, Visibility,
 } from '../core/api/models';
 
 export const DIFFICULTY_LABELS: Record<Difficulty, string> = { EASY: 'Ușor', MEDIUM: 'Mediu', HARD: 'Greu' };
@@ -129,9 +129,25 @@ export const MODERATION_ACTION_LABELS: Record<ModerationAction, { label: string;
   SUSPEND_USER: { label: 'Suspendă autorul', hint: 'Poate citi, dar nu poate publica nimic câteva zile.' },
 };
 
+export const ROLE_LABELS: Record<Role, string> = { USER: 'Utilizator', INFLUENCER: 'Influencer', ADMIN: 'Administrator' };
+
+/** Taburile catalogului (A2): numele la singular, cu acordul pentru „adăugată / adăugat”. */
+export const CATALOG_LABELS: Record<CatalogKind, { tab: string; noun: string; one: string; feminine: boolean; auditType: string }> = {
+  categories: { tab: 'Categorii', noun: 'categorie', one: 'categoria', feminine: true, auditType: 'Category' },
+  techniques: { tab: 'Tehnici', noun: 'tehnică', one: 'tehnica', feminine: true, auditType: 'Technique' },
+  ingredients: { tab: 'Ingrediente', noun: 'ingredient', one: 'ingredientul', feminine: false, auditType: 'Ingredient' },
+};
+
 export const BADGE_TIER_LABELS: Record<BadgeTier, string> = { BRONZE: 'bronz', SILVER: 'argint', GOLD: 'aur' };
 
 const DATE_FORMAT = new Intl.DateTimeFormat('ro-RO', { day: 'numeric', month: 'long', year: 'numeric' });
+
+const DATE_TIME_FORMAT = new Intl.DateTimeFormat('ro-RO', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+/** „9 decembrie 2026 la 14:30” (ora locală). */
+export function formatDateTime(iso: string): string {
+  return DATE_TIME_FORMAT.format(new Date(iso));
+}
 
 /** „9 decembrie 2026”. */
 export function formatDate(iso: string): string {

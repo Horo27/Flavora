@@ -58,3 +58,21 @@ export function reportPriority(reason: ReportReason, reporterRank: Rank): number
 
 /** Câte „Am gătit-o” reușite cu o tehnică sunt necesare pentru fiecare nivel de insignă. */
 export const TECHNIQUE_BADGE_THRESHOLDS = { BRONZE: 1, SILVER: 5, GOLD: 15 } as const;
+
+const BADGE_TIER_NAMES = { BRONZE: 'bronz', SILVER: 'argint', GOLD: 'aur' } as const;
+
+/** Cele trei insigne ale unei tehnici (bronz, argint, aur): în seed și la crearea unei tehnici din panou (A2). */
+export function techniqueBadges(technique: string) {
+  return (Object.keys(TECHNIQUE_BADGE_THRESHOLDS) as (keyof typeof TECHNIQUE_BADGE_THRESHOLDS)[]).map((tier) => {
+    const threshold = TECHNIQUE_BADGE_THRESHOLDS[tier];
+    return {
+      tier,
+      data: {
+        kind: 'TECHNIQUE' as const,
+        name: `${technique} – ${BADGE_TIER_NAMES[tier]}`,
+        description: `${threshold === 1 ? '1 rețetă gătită' : `${threshold} rețete gătite`} cu tehnica „${technique}”`,
+        threshold,
+      },
+    };
+  });
+}

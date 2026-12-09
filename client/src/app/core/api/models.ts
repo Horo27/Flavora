@@ -381,6 +381,72 @@ export interface DecisionResult {
   closedReports: number;
 }
 
+// ───────────── Panoul administratorului (A1, A2, Q8): admin/ în server ─────────────
+
+/** Un cont, cum îl vede administratorul. E-mailul apare doar aici. */
+export interface AdminUser {
+  id: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+  email: string;
+  role: Role;
+  rank: Rank;
+  rankLabel: string;
+  points: number;
+  /** null dacă nu e suspendat (sau dacă suspendarea a expirat) */
+  suspendedUntil: string | null;
+  createdAt: string;
+}
+
+export type CatalogKind = 'categories' | 'techniques' | 'ingredients';
+
+/** Un element din catalog, cu numărul de rețete care îl folosesc. */
+export interface CatalogItem {
+  id: number;
+  name: string;
+  slug: string;
+  recipesCount: number;
+  /** doar la tehnici */
+  description?: string | null;
+  /** doar la ingrediente */
+  isStaple?: boolean;
+  gramsPerMl?: number | null;
+  gramsPerPiece?: number | null;
+}
+
+export interface CatalogInput {
+  name?: string;
+  description?: string | null;
+  isStaple?: boolean;
+  gramsPerMl?: number | null;
+  gramsPerPiece?: number | null;
+}
+
+export type AuditAction =
+  | 'MODERATION_DECISION'
+  | 'ROLE_CHANGED'
+  | 'USER_SUSPENDED'
+  | 'USER_UNSUSPENDED'
+  | 'CATALOG_CREATED'
+  | 'CATALOG_UPDATED'
+  | 'CATALOG_DELETED'
+  | 'ACCOUNT_DELETED';
+
+/** O intrare din jurnalul de audit (Q8). */
+export interface AuditEntry {
+  id: string;
+  action: AuditAction;
+  actor: { id: string; username: string; displayName: string } | null;
+  /** ex. User, Category, COOK_LOG */
+  targetType: string | null;
+  targetId: string | null;
+  /** numele de acum al țintei; null dacă nu mai există */
+  target: { title: string; author: string | null; link: string | null } | null;
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
+}
+
 export interface ApiErrorBody {
   error: { code: string; message: string; details?: Record<string, string[]> | unknown };
 }

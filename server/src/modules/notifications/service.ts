@@ -9,7 +9,12 @@ export type NotificationInput = { userId: string; type: NotificationType; messag
 
 export async function notify(tx: Tx, notifications: NotificationInput[]) {
   if (!notifications.length) return;
+  // un cont șters nu mai primește nimic (ex. autorul unei rețete păstrate după ștergerea contului)
+  const ids = [...new Set(notifications.map((n) => n.userId))];
+  const active = new Set((await tx.user.findMany({ where: { id: { in: ids }, deletedAt: null }, select: { id: true } })).map((u) => u.id));
+  const data = notifications.filter((n) => active.has(n.userId));
+  if (!data.length) return;
   await tx.notification.createMany({
-    data: notifications.map((n) => ({ userId: n.userId, type: n.type, message: n.message, link: n.link ?? null })),
+    data: data.map((n) => ({ userId: n.userId, type: n.type, message: n.message, link: n.link ?? null })),
   });
 }

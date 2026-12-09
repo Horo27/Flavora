@@ -6,6 +6,7 @@ import { env } from './config/env.js';
 import { UPLOADS_DIR } from './lib/storage/index.js';
 import { prisma } from './lib/prisma.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import adminRoutes from './modules/admin/routes.js';
 import authRoutes from './modules/auth/routes.js';
 import collectionRoutes from './modules/collections/routes.js';
 import cookingRoutes from './modules/cooking/routes.js';
@@ -45,6 +46,7 @@ export function createApp() {
   api.use('/collections', collectionRoutes);
   api.use('/reports', reportRoutes);
   api.use('/moderation', moderationRoutes);
+  api.use('/admin', adminRoutes);
   api.use('/', cookingRoutes); // /recipes/:id/cooked, /cooked/:id
   api.use('/', helpRoutes); // /recipes/:id/help, /help/:id/answers, /answers/:id/useful
   api.use('/', socialRoutes); // /recipes/:id/like, /recipes/:id/comments, /comments/:id

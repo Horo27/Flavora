@@ -7,7 +7,7 @@ import { AuthService } from './core/auth/auth.service';
 
 /**
  * Shell-ul aplicației: bară sus pe desktop, navigare jos pe telefon (Q2).
- * Linkurile: Acasă, Caută, Publică, Profil – ca în scenariile de utilizare; Moderare doar pentru Influenceri și administratori.
+ * Linkurile: Acasă, Caută, Publică, Profil – ca în scenariile de utilizare; Moderare doar pentru Influenceri și administratori, Admin doar pentru administratori.
  */
 @Component({
   selector: 'app-root',
@@ -65,6 +65,7 @@ export class App {
       { path: '/search', label: 'Caută', icon: 'search', exact: false },
       { path: '/recipes/new', label: 'Publică', icon: 'add_circle', exact: true },
       ...(this.auth.isStaff() ? [{ path: '/moderare', label: 'Moderare', icon: 'gavel', exact: false }] : []),
+      ...(user?.role === 'ADMIN' ? [{ path: '/admin', label: 'Admin', icon: 'admin_panel_settings', exact: false }] : []),
       user
         ? { path: `/u/${user.username}`, label: 'Profil', icon: 'person', exact: false }
         : { path: '/login', label: 'Cont', icon: 'login', exact: false },
