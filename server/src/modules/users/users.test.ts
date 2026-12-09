@@ -54,6 +54,22 @@ describe('Profil și ștergerea contului (U1, GDPR)', () => {
     await api().get(`/api/v1/users/${input.username}`).expect(404);
   });
 
+  it('un cont suspendat nu poate modifica nimic, dar își poate șterge contul (GDPR)', async () => {
+    const { token, input, user } = await registerUser();
+    await prisma.user.update({ where: { id: user.id }, data: { suspendedUntil: new Date(Date.now() + 24 * 60 * 60 * 1000) } });
+
+    const blocked = await api().patch('/api/v1/users/me').set(bearer(token)).send({ bio: 'Încerc' }).expect(403);
+    expect(blocked.body.error.code).toBe('SUSPENDED');
+
+    await api().delete('/api/v1/users/me').set(bearer(token)).send({ password: 'Gresit123' }).expect(401);
+    await api().delete('/api/v1/users/me').set(bearer(token)).send({ password: input.password }).expect(204);
+
+    const row = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+    expect(row.deletedAt).not.toBeNull();
+    expect(row.displayName).toBe('Cont șters');
+    await api().post('/api/v1/auth/login').send({ identifier: input.email, password: input.password }).expect(401);
+  });
+
   it('Varianta B: rețetele publice rămân cu „Cont șters”, iar „Am gătit-o”-urile și punctele altora rămân', async () => {
     const author = await registerUser();
     const ioana = await registerUser({ displayName: 'Ioana Test' });

@@ -52,6 +52,17 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
   next();
 }
 
+/**
+ * Ca requireAuth, dar lasă și conturile suspendate. Doar pentru ștergerea contului:
+ * dreptul la ștergerea datelor (GDPR, U1) nu se suspendă.
+ */
+export async function requireAuthAllowSuspended(req: Request, _res: Response, next: NextFunction) {
+  const user = await resolveUser(req);
+  if (!user) throw unauthorized();
+  req.user = user;
+  next();
+}
+
 /** Se folosește după requireAuth: router.post('/x', requireAuth, requireRole('ADMIN'), handler) */
 export function requireRole(...roles: Role[]) {
   return (req: Request, _res: Response, next: NextFunction) => {
