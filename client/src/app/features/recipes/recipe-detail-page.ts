@@ -1,4 +1,4 @@
-import { Component, computed, ElementRef, inject, input, signal, viewChild } from '@angular/core';
+import { Component, computed, ElementRef, inject, input, linkedSignal, signal, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
@@ -10,29 +10,33 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { RecipesApi } from '../../core/api/recipes.api';
+import { SocialApi } from '../../core/api/social.api';
 import { AuthService } from '../../core/auth/auth.service';
 import { apiErrorMessage } from '../../shared/errors';
 import { rewardMessage } from '../../shared/gamification';
 import { cookedCountText, DIFFICULTY_LABELS, formatMinutes } from '../../shared/labels';
+import { canShareNatively, recipeShareLink } from '../../shared/share';
+import { CommentsTab } from './comments-tab';
 import { CookedDialog, type CookedDialogData, type CookedDialogResult } from './cooked-dialog';
 import { CookedTab } from './cooked-tab';
 import { HelpTab } from './help-tab';
 import { RecipeIngredients } from './recipe-ingredients';
 import { UsefulTips } from './useful-tips';
 
-/** Taburile de sub rețetă; cel activ stă în URL: ?tab=gatit|ajutor */
-const TABS = ['gatit', 'ajutor'] as const;
+/** Taburile de sub rețetă; cel activ stă în URL: ?tab=gatit|ajutor|comentarii */
+const TABS = ['gatit', 'ajutor', 'comentarii'] as const;
 
 /**
  * Pagina rețetei: ingredientele cu selectorul de porții (U4, CS5, în recipe-ingredients.ts),
- * butonul „Am gătit-o” (U9), sfaturile utile fixate sus (U11) și taburile „Am gătit-o” și „Ajutor” (U9–U11).
+ * butonul „Am gătit-o” (U9), aprecierea și distribuirea (U6), sfaturile utile fixate sus (U11)
+ * și taburile „Am gătit-o”, „Ajutor” și „Comentarii” (U9–U11, U6).
  * Urmează: modul pas cu pas (U5).
  */
 @Component({
   selector: 'app-recipe-detail-page',
   imports: [
     RouterLink, MatButtonModule, MatIconModule, MatChipsModule, MatProgressSpinnerModule, MatTabsModule,
-    CookedTab, HelpTab, RecipeIngredients, UsefulTips,
+    CookedTab, CommentsTab, HelpTab, RecipeIngredients, UsefulTips,
   ],
   template: `
     @if (recipe.error()) {
@@ -68,11 +72,29 @@ const TABS = ['gatit', 'ajutor'] as const;
         <span><mat-icon>soup_kitchen</mat-icon>{{ cookedText(r.cookedCount) }}</span>
       </div>
 
-      @if (canWrite()) {
-        <button mat-flat-button class="cooked-button" (click)="openCooked(r.id, r.title)">
-          <mat-icon>restaurant</mat-icon> Am gătit-o
+      <div class="actions">
+        @if (canWrite()) {
+          <button mat-flat-button class="cooked-button" (click)="openCooked(r.id, r.title)">
+            <mat-icon>restaurant</mat-icon> Am gătit-o
+          </button>
+        }
+        <button
+          mat-stroked-button
+          class="like"
+          [class.liked]="liked()"
+          (click)="toggleLike(r.id)"
+          [disabled]="likeBusy() || (auth.isLoggedIn() && !canWrite())"
+          [attr.aria-pressed]="liked()"
+          [attr.aria-label]="(liked() ? 'Retrage aprecierea' : 'Apreciază rețeta') + ' (' + likes() + ')'"
+        >
+          <mat-icon>{{ liked() ? 'favorite' : 'favorite_border' }}</mat-icon> {{ likes() }}
         </button>
-      }
+        @if (shareLink(); as link) {
+          <button mat-stroked-button (click)="shareRecipe(r.title, link)">
+            <mat-icon>{{ nativeShare ? 'share' : 'link' }}</mat-icon> {{ nativeShare ? 'Distribuie' : 'Copiază linkul' }}
+          </button>
+        }
+      </div>
 
       <mat-chip-set aria-label="Categorie și tehnici">
         <mat-chip>{{ r.category.name }}</mat-chip>
@@ -84,9 +106,6 @@ const TABS = ['gatit', 'ajutor'] as const;
       @if (r.isAuthor) {
         <div class="row author-actions">
           <a mat-stroked-button [routerLink]="['/recipes', r.id, 'edit']"><mat-icon>edit</mat-icon> Editează</a>
-          @if (shareLink(); as link) {
-            <button mat-stroked-button (click)="copy(link)"><mat-icon>link</mat-icon> Copiază linkul</button>
-          }
           <button mat-button class="danger" (click)="remove(r.id)"><mat-icon>delete</mat-icon> Șterge</button>
         </div>
       }
@@ -136,6 +155,17 @@ const TABS = ['gatit', 'ajutor'] as const;
             />
           </ng-template>
         </mat-tab>
+        <mat-tab [label]="'Comentarii (' + r.commentsCount + ')'">
+          <ng-template matTabContent>
+            <app-comments-tab
+              [recipeId]="r.id"
+              [share]="share()"
+              [canWrite]="canWrite()"
+              [version]="commentsVersion()"
+              (changed)="onCommentsChanged()"
+            />
+          </ng-template>
+        </mat-tab>
       </mat-tab-group>
     }
   `,
@@ -150,14 +180,17 @@ const TABS = ['gatit', 'ajutor'] as const;
     .columns { display: grid; grid-template-columns: minmax(240px, 1fr) 2fr; gap: 32px; }
     .steps { padding-left: 24px; margin: 0; }
     .steps li { margin-bottom: 16px; font-size: 1.15rem; line-height: 1.6; }
-    .cooked-button { min-height: 48px; margin-bottom: 8px; }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .actions button { min-height: 48px; }
+    .like.liked mat-icon { color: var(--mat-sys-error); }
     .community { margin-top: 32px; }
-    @media (max-width: 720px) { .columns { grid-template-columns: 1fr; gap: 0; } .gallery img { height: 240px; } .cooked-button { width: 100%; } }
+    @media (max-width: 720px) { .columns { grid-template-columns: 1fr; gap: 0; } .gallery img { height: 240px; } .cooked-button { flex: 1 1 100%; } }
   `,
 })
 export class RecipeDetailPage {
   private readonly api = inject(RecipesApi);
-  private readonly auth = inject(AuthService);
+  private readonly social = inject(SocialApi);
+  protected readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -166,13 +199,14 @@ export class RecipeDetailPage {
   readonly id = input.required<string>();
   /** ?share=<token> pentru rețetele „doar cu link” */
   readonly share = input<string>();
-  /** ?tab=gatit|ajutor */
+  /** ?tab=gatit|ajutor|comentarii */
   readonly tab = input<string>();
 
   protected readonly tabIndex = computed(() => Math.max(0, TABS.indexOf(this.tab() as (typeof TABS)[number])));
   /** cresc ca taburile să-și reîncarce listele */
   protected readonly cookedVersion = signal(0);
   protected readonly helpVersion = signal(0);
+  protected readonly commentsVersion = signal(0);
   /** cererea creată dintr-un „Nu a ieșit”, evidențiată în tabul Ajutor */
   protected readonly newHelpRequestId = signal<string | undefined>(undefined);
   private readonly tabs = viewChild('tabs', { read: ElementRef });
@@ -192,12 +226,15 @@ export class RecipeDetailPage {
     stream: ({ params }) => this.api.get(params.id, params.share).pipe(map((res) => res.recipe)),
   });
 
-  protected readonly shareLink = computed(() => {
-    const r = this.recipe.hasValue() ? this.recipe.value() : null;
-    if (!r || r.visibility === 'PRIVATE') return null;
-    const base = `${location.origin}/recipes/${r.id}`;
-    return r.visibility === 'UNLISTED' && r.shareToken ? `${base}?share=${r.shareToken}` : base;
-  });
+  /** Aprecierea (U6) se schimbă optimist, apoi se aliniază cu răspunsul serverului; la reîncărcare vine din rețetă. */
+  protected readonly liked = linkedSignal(() => this.recipe.hasValue() && this.recipe.value().likedByMe);
+  protected readonly likes = linkedSignal(() => (this.recipe.hasValue() ? this.recipe.value().likesCount : 0));
+  protected readonly likeBusy = signal(false);
+
+  protected readonly nativeShare = canShareNatively();
+  protected readonly shareLink = computed(() =>
+    this.recipe.hasValue() ? recipeShareLink(location.origin, this.recipe.value(), this.share()) : null,
+  );
 
   protected selectTab(index: number) {
     void this.router.navigate([], {
@@ -249,6 +286,46 @@ export class RecipeDetailPage {
   protected onHelpChanged() {
     this.helpVersion.update((v) => v + 1);
     this.recipe.reload(); // sfaturile fixate și numărul de cereri
+  }
+
+  protected toggleLike(recipeId: string) {
+    if (!this.auth.isLoggedIn()) {
+      void this.router.navigate(['/login'], { queryParams: { returnUrl: this.router.url } });
+      return;
+    }
+    const wasLiked = this.liked();
+    const before = this.likes();
+    this.liked.set(!wasLiked);
+    this.likes.set(Math.max(0, before + (wasLiked ? -1 : 1)));
+    this.likeBusy.set(true);
+    (wasLiked ? this.social.unlike(recipeId) : this.social.like(recipeId)).subscribe({
+      next: (res) => {
+        this.likeBusy.set(false);
+        this.liked.set(res.liked);
+        this.likes.set(res.likesCount);
+      },
+      error: (err) => {
+        this.likeBusy.set(false);
+        this.liked.set(wasLiked);
+        this.likes.set(before);
+        this.snack.open(apiErrorMessage(err), 'OK');
+      },
+    });
+  }
+
+  protected onCommentsChanged() {
+    this.commentsVersion.update((v) => v + 1);
+    this.recipe.reload(); // numărul din tab
+  }
+
+  /** Pe telefon, meniul de distribuire al sistemului; altfel copiem linkul. */
+  protected async shareRecipe(title: string, link: string) {
+    if (!this.nativeShare) return this.copy(link);
+    try {
+      await navigator.share({ title, url: link });
+    } catch {
+      // utilizatorul a închis meniul de distribuire
+    }
   }
 
   protected async copy(link: string) {

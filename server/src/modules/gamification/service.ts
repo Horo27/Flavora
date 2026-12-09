@@ -12,8 +12,13 @@ import { rankForPoints } from './rules.js';
 
 export type Tx = Prisma.TransactionClient;
 
-/** Ce a generat o tranzacție de puncte; după (sourceType, sourceId) se retrag punctele. */
-export type PointSourceType = 'CookLog' | 'HelpAnswer' | 'Seed';
+/**
+ * Ce a generat o tranzacție de puncte; după (sourceType, sourceId) se retrag punctele.
+ * La 'Like', sourceId = likeSourceId(userId, recipeId), pentru că Like are cheie compusă.
+ */
+export type PointSourceType = 'CookLog' | 'HelpAnswer' | 'Like' | 'Seed';
+
+export const likeSourceId = (userId: string, recipeId: string) => `${userId}:${recipeId}`;
 
 export type AwardInput = {
   userId: string;

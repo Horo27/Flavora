@@ -106,6 +106,10 @@ export interface RecipeDetail extends Omit<RecipeSummary, 'coverUrl'> {
   usefulTips: UsefulTip[];
   /** cererile de ajutor vizibile, pentru eticheta tabului „Ajutor (N)” */
   helpRequestsCount: number;
+  /** false pentru vizitatorii neautentificați (U6) */
+  likedByMe: boolean;
+  /** comentariile vizibile, pentru eticheta tabului „Comentarii (N)” */
+  commentsCount: number;
   isAuthor: boolean;
   updatedAt: string;
 }
@@ -253,6 +257,22 @@ export interface Progress {
   techniques: TechniqueProgress[];
   /** ultimele 20 de tranzacții, cele mai noi primele */
   transactions: PointHistoryItem[];
+}
+
+// ───────────── Social (U6): social/ în server ─────────────
+
+/** Răspunsul la PUT și DELETE /recipes/:id/like. */
+export interface LikeResult {
+  liked: boolean;
+  likesCount: number;
+}
+
+export interface RecipeComment {
+  id: string;
+  recipeId: string;
+  text: string;
+  author: PublicUser;
+  createdAt: string;
 }
 
 export interface ApiErrorBody {

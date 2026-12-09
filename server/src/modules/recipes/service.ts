@@ -35,6 +35,12 @@ async function usefulTipsFor(recipeId: string) {
   return rows.map(toUsefulTip);
 }
 
+/** Pentru butonul inimă (U6). */
+async function isLikedBy(recipeId: string, userId: string | undefined): Promise<boolean> {
+  if (!userId) return false;
+  return !!(await prisma.like.findUnique({ where: { userId_recipeId: { userId, recipeId } }, select: { userId: true } }));
+}
+
 const newShareToken = () => randomBytes(16).toString('base64url');
 
 /** Verifică existența categoriei, ingredientelor și tehnicilor înainte de scriere (CG4). */
@@ -85,7 +91,7 @@ export async function createRecipe(authorId: string, input: CreateRecipeInput) {
     },
     include: recipeDetailInclude,
   });
-  return toRecipeDetail(recipe, authorId, []); // rețetă nouă: încă nu are sfaturi
+  return toRecipeDetail(recipe, authorId, [], false); // rețetă nouă: încă nu are sfaturi și aprecieri
 }
 
 async function loadOwned(recipeId: string, user: AuthUser, opts: { allowAdmin?: boolean } = {}) {
@@ -117,7 +123,7 @@ export async function updateRecipe(recipeId: string, user: AuthUser, input: Upda
   if (techniqueIds) data.techniques = { deleteMany: {}, create: nestedTechniques(techniqueIds) };
 
   const updated = await prisma.recipe.update({ where: { id: recipeId }, data, include: recipeDetailInclude });
-  return toRecipeDetail(updated, user.id, await usefulTipsFor(recipeId));
+  return toRecipeDetail(updated, user.id, await usefulTipsFor(recipeId), await isLikedBy(recipeId, user.id));
 }
 
 /**
@@ -162,7 +168,8 @@ export function assertCanAct(
 export async function getRecipe(recipeId: string, viewer: AuthUser | undefined, shareToken?: string) {
   const recipe = await prisma.recipe.findUnique({ where: { id: recipeId }, include: recipeDetailInclude });
   assertCanView(recipe, viewer, shareToken);
-  return toRecipeDetail(recipe, viewer?.id, await usefulTipsFor(recipeId));
+  const [tips, likedByMe] = await Promise.all([usefulTipsFor(recipeId), isLikedBy(recipeId, viewer?.id)]);
+  return toRecipeDetail(recipe, viewer?.id, tips, likedByMe);
 }
 
 const ORDER: Record<z.infer<typeof ListRecipesQuery>['sort'], Prisma.RecipeOrderByWithRelationInput[]> = {

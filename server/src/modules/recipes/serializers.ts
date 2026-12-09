@@ -17,7 +17,7 @@ export const recipeDetailInclude = {
     include: { ingredient: { select: { id: true, name: true, isStaple: true, gramsPerMl: true, gramsPerPiece: true } } },
   },
   techniques: { include: { technique: { select: { id: true, name: true, slug: true } } } },
-  _count: { select: { helpRequests: { where: { status: 'VISIBLE' } } } },
+  _count: { select: { helpRequests: { where: { status: 'VISIBLE' } }, comments: { where: { status: 'VISIBLE' } } } },
 } satisfies Prisma.RecipeInclude;
 
 /** Sfaturile utile fixate sus pe rețetă (U11): cele mai recente marcate. */
@@ -67,7 +67,8 @@ export function toFridgeRecipe(r: SummaryRow, missingCount: number, missing: Mis
   return { ...toRecipeSummary(r), missingCount, missing };
 }
 
-export function toRecipeDetail(r: DetailRow, viewerId: string | undefined, usefulTips: UsefulTip[]) {
+/** `likedByMe` e false pentru vizitatorii neautentificați. */
+export function toRecipeDetail(r: DetailRow, viewerId: string | undefined, usefulTips: UsefulTip[], likedByMe: boolean) {
   const isAuthor = viewerId === r.authorId;
   return {
     id: r.id,
@@ -80,7 +81,9 @@ export function toRecipeDetail(r: DetailRow, viewerId: string | undefined, usefu
     status: r.status,
     shareToken: isAuthor ? r.shareToken : undefined,
     likesCount: r.likesCount,
+    likedByMe,
     cookedCount: r.cookedCount,
+    commentsCount: r._count.comments,
     category: r.category,
     author: toPublicUser(r.author),
     images: r.images,

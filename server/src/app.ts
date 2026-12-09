@@ -11,6 +11,7 @@ import cookingRoutes from './modules/cooking/routes.js';
 import gamificationRoutes from './modules/gamification/routes.js';
 import helpRoutes from './modules/help/routes.js';
 import recipeRoutes from './modules/recipes/routes.js';
+import socialRoutes from './modules/social/routes.js';
 import taxonomyRoutes from './modules/taxonomy/routes.js';
 import userRoutes from './modules/users/routes.js';
 
@@ -40,6 +41,7 @@ export function createApp() {
   api.use('/gamification', gamificationRoutes);
   api.use('/', cookingRoutes); // /recipes/:id/cooked, /cooked/:id
   api.use('/', helpRoutes); // /recipes/:id/help, /help/:id/answers, /answers/:id/useful
+  api.use('/', socialRoutes); // /recipes/:id/like, /recipes/:id/comments, /comments/:id
   api.use('/', taxonomyRoutes); // /categories, /techniques, /ingredients
 
   app.use('/api/v1', api);

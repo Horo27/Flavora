@@ -23,3 +23,13 @@ export function startOfMonth(now = new Date(), timeZone = APP_TIME_ZONE): Date {
   // Ora de vară nu se schimbă niciodată pe 1 ale lunii la miezul nopții, deci offsetul de atunci e corect.
   return new Date(midnightAsUtc - zoneOffsetMs(new Date(midnightAsUtc), timeZone));
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Începutul ferestrei glisante de 24 de ore folosite la limitele zilnice („Am gătit-o”, aprecieri):
+ * nu ziua calendaristică, ca să nu poți strânge dublul limitei în jurul miezului nopții.
+ */
+export function last24Hours(now = new Date()): Date {
+  return new Date(now.getTime() - DAY_MS);
+}

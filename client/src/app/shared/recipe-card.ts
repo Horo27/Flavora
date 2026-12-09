@@ -25,7 +25,8 @@ import { DIFFICULTY_LABELS, formatMinutes } from './labels';
         <p class="meta">
           <span><mat-icon inline>schedule</mat-icon> {{ minutes(r.prepMinutes) }}</span>
           <span>{{ difficulty[r.difficulty] }}</span>
-          <span><mat-icon inline>soup_kitchen</mat-icon> {{ r.cookedCount }}</span>
+          <span [attr.aria-label]="r.cookedCount + ' au gătit-o'"><mat-icon inline aria-hidden="true">soup_kitchen</mat-icon> {{ r.cookedCount }}</span>
+          <span [attr.aria-label]="r.likesCount + ' aprecieri'"><mat-icon inline aria-hidden="true">favorite</mat-icon> {{ r.likesCount }}</span>
         </p>
         <p class="author">de {{ r.author.displayName }}</p>
         <!-- conținut suplimentar, ex. ingredientele lipsă în „Ce am în frigider” -->

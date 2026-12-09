@@ -66,16 +66,26 @@ export async function getProgress(userId: string) {
 
 type TxRow = { sourceType: string | null; sourceId: string | null };
 
-/** Rețeta de care ține fiecare tranzacție, pentru sursele „CookLog” și „HelpAnswer”. Cheia: „sourceType:sourceId”. */
+/**
+ * Rețeta de care ține fiecare tranzacție, pentru sursele „CookLog”, „HelpAnswer” și „Like”
+ * (la „Like”, sourceId = „<userId>:<recipeId>”). Cheia: „sourceType:sourceId”.
+ */
 async function recipesForTransactions(rows: TxRow[]) {
   const ids = (type: string) => [...new Set(rows.filter((r) => r.sourceType === type && r.sourceId).map((r) => r.sourceId!))];
+  const likeRecipeId = (sourceId: string) => sourceId.slice(sourceId.indexOf(':') + 1);
   const recipe = { select: { id: true, title: true } } as const;
-  const [cookLogs, answers] = await Promise.all([
+  const [cookLogs, answers, liked] = await Promise.all([
     prisma.cookLog.findMany({ where: { id: { in: ids('CookLog') } }, select: { id: true, recipe } }),
     prisma.helpAnswer.findMany({ where: { id: { in: ids('HelpAnswer') } }, select: { id: true, helpRequest: { select: { recipe } } } }),
+    prisma.recipe.findMany({ where: { id: { in: ids('Like').map(likeRecipeId) } }, select: { id: true, title: true } }),
   ]);
   const map = new Map<string, { id: string; title: string }>();
   for (const c of cookLogs) map.set(`CookLog:${c.id}`, c.recipe);
   for (const a of answers) map.set(`HelpAnswer:${a.id}`, a.helpRequest.recipe);
+  const likedById = new Map(liked.map((r) => [r.id, r]));
+  for (const sourceId of ids('Like')) {
+    const r = likedById.get(likeRecipeId(sourceId));
+    if (r) map.set(`Like:${sourceId}`, r);
+  }
   return map;
 }

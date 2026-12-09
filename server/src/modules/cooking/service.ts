@@ -3,6 +3,7 @@
  * (regulile sunt în gamification/rules.ts și docs/gamification.md); un eșec deschide automat
  * o cerere de ajutor pe rețetă (U10).
  */
+import { last24Hours } from '../../lib/dates.js';
 import { badRequest, forbidden, notFound } from '../../lib/errors.js';
 import type { Paginated } from '../../lib/pagination.js';
 import { prisma } from '../../lib/prisma.js';
@@ -28,9 +29,6 @@ export type CookReward = {
 export type CookResult = { cookLog: CookLogDto; reward?: CookReward; helpRequestId?: string };
 
 type CookedRecipe = { id: string; authorId: string; difficulty: Difficulty; techniques: { techniqueId: number }[] };
-
-/** Fereastra limitei zilnice: ultimele 24 de ore, glisant (nu ziua calendaristică). */
-const DAILY_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 export async function logCook(
   recipeId: string,
@@ -127,7 +125,7 @@ async function whyNoPoints(tx: Tx, recipe: CookedRecipe, userId: string, cookLog
   }
 
   const recent = await tx.pointTransaction.count({
-    where: { userId, reason: 'COOKED_RECIPE', revokedAt: null, createdAt: { gte: new Date(Date.now() - DAILY_WINDOW_MS) } },
+    where: { userId, reason: 'COOKED_RECIPE', revokedAt: null, createdAt: { gte: last24Hours() } },
   });
   if (recent >= LIMITS.cookedRecipesPerDay) return 'DAILY_LIMIT';
   return undefined;
