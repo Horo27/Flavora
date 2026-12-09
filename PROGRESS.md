@@ -210,7 +210,7 @@ Legendă: ✅ gata (cu teste) · 🟡 parțial · ⬜ neînceput. „Etapa” vi
 **Git:**
 
 - Ramuri `feature/<ID>-<descriere>`, ex. `feature/U3-cautare-ingrediente`. PR-urile merg în `main`, iar CI-ul trebuie să fie verde.
-- Mesajele de commit sunt la imperativ și menționează ID-ul cerinței, ex. `U9: endpoint „Am gătit-o” cu fotografie`.
+- Mesajele de commit sunt scurte și simple, cu ID-ul cerinței în față, ex. `U6 aprecieri si comentarii`.
 - La final de sesiune, actualizează `PROGRESS.md`.
 
 ## 7. Probleme cunoscute și note
