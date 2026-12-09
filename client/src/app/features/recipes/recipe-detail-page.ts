@@ -16,6 +16,7 @@ import { apiErrorMessage } from '../../shared/errors';
 import { rewardMessage } from '../../shared/gamification';
 import { cookedCountText, DIFFICULTY_LABELS, formatMinutes } from '../../shared/labels';
 import { canShareNatively, recipeShareLink } from '../../shared/share';
+import { SaveDialog, type SaveDialogData } from '../collections/save-dialog';
 import { CommentsTab } from './comments-tab';
 import { CookedDialog, type CookedDialogData, type CookedDialogResult } from './cooked-dialog';
 import { CookedTab } from './cooked-tab';
@@ -28,7 +29,7 @@ const TABS = ['gatit', 'ajutor', 'comentarii'] as const;
 
 /**
  * Pagina rețetei: ingredientele cu selectorul de porții (U4, CS5, în recipe-ingredients.ts),
- * butonul „Am gătit-o” (U9), aprecierea și distribuirea (U6), sfaturile utile fixate sus (U11)
+ * butonul „Am gătit-o” (U9), aprecierea și distribuirea (U6), „Salvează” în colecții (U7), sfaturile utile fixate sus (U11)
  * și taburile „Am gătit-o”, „Ajutor” și „Comentarii” (U9–U11, U6).
  * Urmează: modul pas cu pas (U5).
  */
@@ -89,6 +90,9 @@ const TABS = ['gatit', 'ajutor', 'comentarii'] as const;
         >
           <mat-icon>{{ liked() ? 'favorite' : 'favorite_border' }}</mat-icon> {{ likes() }}
         </button>
+        @if (canWrite()) {
+          <button mat-stroked-button (click)="openSave(r.id, r.title)"><mat-icon>bookmark_add</mat-icon> Salvează</button>
+        }
         @if (shareLink(); as link) {
           <button mat-stroked-button (click)="shareRecipe(r.title, link)">
             <mat-icon>{{ nativeShare ? 'share' : 'link' }}</mat-icon> {{ nativeShare ? 'Distribuie' : 'Copiază linkul' }}
@@ -310,6 +314,20 @@ export class RecipeDetailPage {
         this.likes.set(before);
         this.snack.open(apiErrorMessage(err), 'OK');
       },
+    });
+  }
+
+  /** „Salvează” în colecții (U7): dacă nu ești logat, te duce la login și te aduce înapoi. */
+  protected openSave(recipeId: string, recipeTitle: string) {
+    if (!this.auth.isLoggedIn()) {
+      void this.router.navigate(['/login'], { queryParams: { returnUrl: this.router.url } });
+      return;
+    }
+    this.dialog.open<SaveDialog, SaveDialogData>(SaveDialog, {
+      data: { recipeId, recipeTitle },
+      width: '480px',
+      maxWidth: '95vw',
+      autoFocus: 'dialog',
     });
   }
 

@@ -11,6 +11,7 @@ export const routes: Routes = [
   { path: 'recipes/:id/edit', title: 'Editează rețeta – Flavora', canActivate: [authGuard], loadComponent: () => import('./features/recipes/recipe-form-page').then((m) => m.RecipeFormPage) },
   { path: 'recipes/:id', title: 'Rețetă – Flavora', loadComponent: () => import('./features/recipes/recipe-detail-page').then((m) => m.RecipeDetailPage) },
   { path: 'u/:username', title: 'Profil – Flavora', loadComponent: () => import('./features/profile/profile-page').then((m) => m.ProfilePage) },
+  { path: 'colectii/:id', title: 'Colecție – Flavora', canActivate: [authGuard], loadComponent: () => import('./features/collections/collection-page').then((m) => m.CollectionPage) },
   { path: 'puncte', title: 'Cum funcționează punctele – Flavora', loadComponent: () => import('./features/gamification/points-page').then((m) => m.PointsPage) },
   { path: 'settings', title: 'Setări cont – Flavora', canActivate: [authGuard], loadComponent: () => import('./features/profile/settings-page').then((m) => m.SettingsPage) },
   { path: '**', title: 'Pagina nu există – Flavora', loadComponent: () => import('./features/layout/not-found-page').then((m) => m.NotFoundPage) },

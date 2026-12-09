@@ -14,17 +14,21 @@ import { AuthService } from '../../core/auth/auth.service';
 import { pointsText } from '../../shared/gamification';
 import { countText } from '../../shared/labels';
 import { RecipeCard } from '../../shared/recipe-card';
+import { CollectionsTab } from '../collections/collections-tab';
 import { ProgressTab } from './progress-tab';
 
+/** Taburile profilului propriu; cel activ stă în URL: ?tab=retete|colectii|progres */
+const TABS = ['retete', 'colectii', 'progres'] as const;
+
 /**
- * Profilul unui utilizator. Pe profilul propriu, tabul „Progres” (U12): puncte, rang următor,
- * insigne pe tehnici și istoricul punctelor. Sprint 5 adaugă butonul „Urmărește” (U8).
+ * Profilul unui utilizator. Pe profilul propriu, taburile „Colecții” (U7) și „Progres” (U12): puncte,
+ * rang următor, insigne pe tehnici și istoricul punctelor. Sprint 5 adaugă butonul „Urmărește” (U8).
  */
 @Component({
   selector: 'app-profile-page',
   imports: [
     NgTemplateOutlet, RouterLink, RecipeCard, MatButtonModule, MatIconModule, MatChipsModule, MatProgressSpinnerModule,
-    MatTabsModule, ProgressTab,
+    MatTabsModule, CollectionsTab, ProgressTab,
   ],
   template: `
     @if (profile.isLoading()) {
@@ -72,12 +76,15 @@ import { ProgressTab } from './progress-tab';
       </ng-template>
 
       @if (isMe()) {
-        <!-- Progresul e doar pe profilul propriu (U12); tabul activ stă în URL: ?tab=progres -->
-        <mat-tab-group class="tabs" mat-stretch-tabs="false" [selectedIndex]="tab() === 'progres' ? 1 : 0" (selectedIndexChange)="selectTab($event)">
+        <!-- Colecțiile (U7) și progresul (U12) sunt doar pe profilul propriu; tabul activ stă în URL: ?tab=colectii|progres -->
+        <mat-tab-group class="tabs" mat-stretch-tabs="false" [selectedIndex]="tabIndex()" (selectedIndexChange)="selectTab($event)">
           <mat-tab label="Rețetele mele">
             <ng-template matTabContent>
               <div class="tab-body"><ng-container [ngTemplateOutlet]="recipeGrid" /></div>
             </ng-template>
+          </mat-tab>
+          <mat-tab label="Colecții">
+            <ng-template matTabContent><app-collections-tab /></ng-template>
           </mat-tab>
           <mat-tab label="Progres">
             <ng-template matTabContent><app-progress-tab /></ng-template>
@@ -109,13 +116,14 @@ export class ProfilePage {
   readonly username = input.required<string>();
   protected readonly pts = pointsText;
   protected readonly count = countText;
-  /** ?tab=progres */
+  /** ?tab=retete|colectii|progres */
   readonly tab = input<string>();
+  protected readonly tabIndex = computed(() => Math.max(0, TABS.indexOf(this.tab() as (typeof TABS)[number])));
 
   protected selectTab(index: number) {
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { tab: index === 1 ? 'progres' : 'retete' },
+      queryParams: { tab: TABS[index] },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });

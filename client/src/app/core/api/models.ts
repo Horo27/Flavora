@@ -275,6 +275,26 @@ export interface RecipeComment {
   createdAt: string;
 }
 
+// ───────────── Colecții (U7): collections/ în server ─────────────
+
+export interface CollectionSummary {
+  id: string;
+  name: string;
+  /** doar rețetele pe care proprietarul le mai poate vedea (vizibile, publice sau ale lui) */
+  recipesCount: number;
+  /** poza rețetei salvate cel mai recent */
+  coverUrl: string | null;
+  createdAt: string;
+  /** doar când lista e cerută cu ?recipeId= */
+  containsRecipe?: boolean;
+}
+
+export interface CollectionDetail {
+  collection: CollectionSummary;
+  /** cele salvate cel mai recent primele */
+  recipes: Paginated<RecipeSummary>;
+}
+
 export interface ApiErrorBody {
   error: { code: string; message: string; details?: Record<string, string[]> | unknown };
 }
