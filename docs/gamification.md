@@ -32,7 +32,11 @@ Valorile de mai jos sunt definite în cod, în [`server/src/modules/gamification
   - **Poza e obligatorie la „Mi-a ieșit”**: e dovada că ai gătit, iar de ea depind punctele. La „Nu a ieșit” poza e opțională, dar nota e obligatorie, pentru că descrie problema și devine cererea de ajutor.
   - Autorul primește +5 **doar când cel care a gătit primește și el puncte**, ca gătitul repetat să nu adune puncte.
   - Ștergerea unui „Am gătit-o” retrage atât punctele celui care a gătit, cât și cele +5 ale autorului.
-- **Retragere:** când un conținut este ascuns sau șters de moderare, punctele legate de el se retrag automat (Scenariul 3, M5).
+- **Retragere:** când un conținut este ascuns sau șters de moderare, punctele legate de el se retrag automat, în aceeași tranzacție cu decizia (Scenariul 3, M5; `server/src/modules/moderation/service.ts`):
+  - un „Am gătit-o”: punctele celui care a gătit și cele +5 ale autorului; dacă era reușit și vizibil, scade și `cookedCount`;
+  - un răspuns marcat sfat util: cele +15.
+  - Ca la ștergere, rețeta poate fi punctată din nou printr-un „Am gătit-o” nou: limita „o singură dată pe rețetă” numără doar punctele nerevocate. Insignele rămân (vezi mai jos).
+- **Conturile șterse** nu mai primesc puncte: rețetele lor publice rămân (autor „Cont șters”), dar `award` nu mai dă nimic unui cont cu `deletedAt`, nici la aprecieri, nici la „Am gătit-o”.
 
 ## Ranguri
 

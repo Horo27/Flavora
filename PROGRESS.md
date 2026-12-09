@@ -2,9 +2,9 @@
 
 > **Citește asta înainte să începi o sesiune de lucru.** Actualizează documentul la finalul fiecărei sesiuni: tabelul de cerințe, jurnalul și secțiunea „Următorii pași”.
 
-Ultima actualizare: **2026-12-09**. Sprint 0 (fundație), Sprint 1 (conturi și rețete), Sprint 2 (descoperire: căutare, „Ce am în frigider”, porții și unități) și Sprint 3 (gamification de bază: „Am gătit-o”, ajutor, sfat util, puncte și progres) sunt terminate. Urmează **Sprint 4 – Social și moderare**.
+Ultima actualizare: **2026-12-09**. Sprint 0 (fundație), Sprint 1 (conturi și rețete), Sprint 2 (descoperire: căutare, „Ce am în frigider”, porții și unități), Sprint 3 (gamification de bază: „Am gătit-o”, ajutor, sfat util, puncte și progres) și Sprint 4 (social și moderare: aprecieri, comentarii, colecții, raportare, coada de moderare, panoul administratorului) sunt terminate. Urmează **Sprint 5 – Comunitate și provocări**.
 
-> **Ramuri:** Sprinturile 0–3 sunt toate în `main` (Sprinturile 2 și 3 au intrat prin PR #1). Orice lucru nou pornește dintr-o ramură creată din `main`.
+> **Ramuri:** Sprinturile 0–3 sunt în `main` (Sprinturile 2 și 3 au intrat prin PR #1). Sprintul 4 e pe ramura `feature/sprint4-social-moderare`, cu PR spre `main`. Orice lucru nou pornește dintr-o ramură creată din `main`.
 
 ---
 
@@ -34,19 +34,20 @@ Apoi pune portul 55432 în `DATABASE_URL` din `server/.env`, iar în `server/.en
 1. [Scenariile de utilizare](docs/IP2026_Scenarii_de_utilizare_Echipa_26.docx): ce trebuie să meargă la demo. Totul se leagă de ele.
 2. Secțiunea 3 de aici (ce e gata), secțiunea 5 (de ce e făcut așa) și secțiunea 6 (convenții).
 3. [docs/gamification.md](docs/gamification.md): punctele, limitele și rangurile.
-4. Parcurge Scenariile 1 și 2 în aplicație, cu conturile demo (`andrei`, `ana`, `ioana`).
+4. Parcurge Scenariile 1 și 2 în aplicație, cu conturile demo (`andrei`, `ana`, `ioana`), apoi moderarea din Scenariul 3 (`admin` o numește pe `cristina` Influencer, iar ea decide în `/moderare`).
 
-**3. Cum lucrăm** (a mers bine la Sprinturile 2 și 3):
+**3. Cum lucrăm** (a mers bine la Sprinturile 2–4):
 
 1. O ramură nouă pe sprint sau pe cerință, din `main` actualizat: `git checkout main && git pull`, apoi ex. `git checkout -b feature/U6-U7-social`.
-2. Un plan scurt în `docs/plan-sprint4.md`: ce intră, deciziile și împărțirea pe părți. Planurile din secțiunea 8 sunt punctul de plecare. La final, planul se șterge, iar ce contează trece aici.
+2. Un plan scurt în `docs/plan-sprint5.md`: ce intră, deciziile și împărțirea pe părți. Planurile din secțiunea 8 sunt punctul de plecare. La final, planul se șterge, iar ce contează trece aici.
 3. O parte = un commit, cu teste. Înainte de commit: `npm test` în `server`, iar în `client` `npx ng test --watch=false` și `npx ng build`.
 4. Verifică fiecare parte în browser, cu conturile demo, și la lățime de telefon (DevTools → Toggle device toolbar).
 5. La final: actualizezi acest fișier (tabelul din secțiunea 3, jurnalul, deciziile, pașii următori), faci push și deschizi un PR spre `main`. CI-ul trebuie să fie verde.
 
 **Dacă lucrezi cu Claude Code:**
 
-- Începe cu „Citește PROGRESS.md și docs/plan-sprint4.md, apoi implementează partea 1”. Cere-i să lucreze o parte pe rând și să se oprească înainte de commit, ca să verifici în browser.
+- Începe cu „Citește PROGRESS.md și docs/plan-sprint5.md, apoi implementează partea 1”. Cere-i să lucreze o parte pe rând și să se oprească înainte de commit, ca să verifici în browser.
+- Din Sprintul 4 a mers și varianta fără opriri între părți: Claude verifică singur fiecare parte cu un script Playwright local, necomis (desktop și 390 px), face commitul și trece mai departe, iar la final dă un singur rezumat și se oprește înainte de push și PR. Regulile de oprire trebuie scrise în plan.
 - `prisma migrate dev` e interactiv, deci Claude nu-l poate rula. Claude scrie migrația de mână în `server/prisma/migrations/<timestamp>_<nume>/migration.sql`, rulează `npm run db:deploy` și `npm run prisma:generate`, apoi verifică cu `npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script`, care trebuie să răspundă că migrația e goală.
 - `npm run db:reset` șterge baza de dezvoltare. Prisma îi cere lui Claude acordul tău explicit.
 
@@ -55,7 +56,8 @@ Apoi pune portul 55432 în `DATABASE_URL` din `server/.env`, iar în `server/.en
 - Orice cod care scrie `Recipe.title` trebuie să scrie și `searchTitle` (secțiunea 5).
 - Punctele se dau și se retrag **doar** prin `award` și `revokeBySource` din `gamification/service.ts`, în aceeași tranzacție cu acțiunea, cu `lockUsers` înainte de verificarea unei limite. Nu modifica direct `User.points`.
 - Pe orice `<form>` cu formular reactiv pune `[formGroup]`, altfel pagina se reîncarcă la trimitere (secțiunea 7).
-- Listele publice filtrează `status: 'VISIBLE'`. Conținutul ascuns de moderare (`HIDDEN`) nu trebuie să apară nicăieri.
+- Listele publice filtrează `status: 'VISIBLE'`. Conținutul ascuns de moderare (`HIDDEN`) nu trebuie să apară nicăieri (liste, contoare, colecții, sfaturi utile); doar moderatorii îl mai văd.
+- Acțiunile de moderare și de administrare scriu în jurnal cu `audit(tx, …)` (`server/src/lib/audit.ts`), în aceeași tranzacție. Un cont șters (`deletedAt`) nu mai primește puncte (`award`) și nici notificări (`notify`).
 - Tipurile din `client/src/app/core/api/models.ts` trebuie să corespundă serializatorilor din server.
 
 ---
@@ -81,7 +83,7 @@ cd client && npm i && npm start
 
 Conturile demo: `admin`, `cristina`, `ana`, `ioana`, `andrei`, `mihai`, toate cu parola `Flavora2026`.
 
-Verificare rapidă: `cd server && npm test` (72 de teste; dacă portul 5432 e ocupat la tine, pune `DATABASE_URL` cu portul tău în `server/.env.test.local`, ignorat de git) și `cd client && npx ng test --watch=false` (39 de teste).
+Verificare rapidă: `cd server && npm test` (124 de teste; dacă portul 5432 e ocupat la tine, pune `DATABASE_URL` cu portul tău în `server/.env.test.local`, ignorat de git) și `cd client && npx ng test --watch=false` (61 de teste).
 
 ## 3. Stare pe cerințe
 
@@ -91,13 +93,13 @@ Legendă: ✅ gata (cu teste) · 🟡 parțial · ⬜ neînceput. „Etapa” vi
 
 | ID | Cerință | Etapă | Sprint | Stare | Note / fișiere |
 |---|---|---|---|---|---|
-| U1 | Cont, profil, ștergerea contului | 1 | 1 | ✅ | `server/src/modules/auth`, `users`; `client/.../features/auth`, `profile/settings-page.ts`. Vârsta ≥ 16 și consimțământ GDPR la înregistrare; la ștergere, contul este anonimizat și datele șterse |
+| U1 | Cont, profil, ștergerea contului | 1 | 1 | ✅ | `server/src/modules/auth`, `users`; `client/.../features/auth`, `profile/settings-page.ts`. Vârsta ≥ 16 și consimțământ GDPR la înregistrare; la ștergere, contul este anonimizat și datele șterse. Din Sprintul 4 (Varianta B), rețetele publice și „doar cu link” rămân, cu autorul „Cont șters”; cele private se șterg (testat în `users.test.ts`) |
 | U2 | Publicarea, editarea și ștergerea rețetelor | 1 | 1 | ✅ | `server/src/modules/recipes`; `client/.../features/recipes/recipe-form-page.*`. Până la 6 fotografii, ștergerea este logică (`status = DELETED`) |
 | U3 | Căutare, filtrare, sortare | 1 | 2 | ✅ | Tabul „După nume”: căutare după titlu, cu sau fără diacritice (`Recipe.searchTitle`), filtre după categorie, dificultate, timp și tehnică, sortare noi/populare/gătite (`GET /recipes`). Tabul „Ce am în frigider”: `GET /recipes/by-ingredients?ids=…` (`listByIngredients` în `recipes/service.ts`, SQL brut), ingredientele de bază (`isStaple`) sunt considerate existente, sortare după ingredientele lipsă, apoi `cookedCount`; răspunsul are `missingCount` și `missing[]`. Client: `features/search/search-page.ts` + `fridge-search.ts`; selecția stă în URL (`/search?tab=frigider&ing=1,2,3`), rezolvată prin `GET /ingredients?ids=…` |
 | U4 | Porții și unități de măsură uzuale | 1 | 2 | ✅ | Doar în client. `shared/units.ts` (cu `units.spec.ts`): `scaleQuantity`, `formatAmount` (½ buc., „2 linguri” cu plural corect, g/ml rotunjite, kg/l de la 1000) și `equivalent` (CS5: „240 ml ≈ 125 g”, „≈ 2 căni”, „≈ 330 g”), pe baza `Ingredient.gramsPerMl` / `gramsPerPiece`. Pe pagina rețetei: selector − / + (1–50) deasupra listei de ingrediente și „Revino la N porții” |
 | U5 | Mod pas cu pas pe telefon | 2 | 5 | ⬜ | |
-| U6 | Aprecieri, comentarii, distribuire | 1 | 4 | ⬜ | Tabelele `Like` și `Comment` și contorul `Recipe.likesCount` există. Distribuirea are deja butonul „Copiază linkul” |
-| U7 | Colecții personale | 1 | 4 | ⬜ | Tabelele `Collection` și `CollectionItem` există |
+| U6 | Aprecieri, comentarii, distribuire | 1 | 4 | ✅ | `server/src/modules/social`: `PUT`/`DELETE /recipes/:id/like` (idempotente, `{ liked, likesCount }`), `GET`/`POST /recipes/:id/comments`, `DELETE /comments/:id` (doar autorul). +1 pentru autor o singură dată pe pereche, cel mult 20 în 24 de ore; detaliul rețetei are `likedByMe` și `commentsCount`. Client: inima pe pagina rețetei (optimist), aprecierile pe card, tabul `features/recipes/comments-tab.ts`, „Distribuie” (`shared/share.ts`: `navigator.share` pe telefon, altfel „Copiază linkul”) |
+| U7 | Colecții personale | 1 | 4 | ✅ | `server/src/modules/collections` (`/collections`, `PUT`/`DELETE /collections/:id/items/:recipeId`). Private; numele unic fără majuscule; se salvează doar rețetele publice și vizibile sau ale tale. Client: `features/collections/` (dialogul „Salvează”, tabul „Colecții” din profil, pagina `/colectii/:id`) |
 | U8 | Urmărire și flux personalizat | 2 | 5 | ⬜ | Tabela `Follow` există. Acasă afișează deocamdată rețetele populare și pe cele noi |
 | U9 | „Am gătit-o” cu fotografie | 1 | 3 | ✅ | `server/src/modules/cooking`: `POST /recipes/:id/cooked` (multipart; poza obligatorie la `SUCCESS`, nota obligatorie la `FAILED`), `GET /recipes/:id/cooked`, `DELETE /cooked/:id` (retrage punctele, scade `cookedCount`). `FAILED` creează automat un `HelpRequest`. Client: butonul și `features/recipes/cooked-dialog.ts`, tabul `cooked-tab.ts`, `shared/photo-picker.ts`. Seed: „Am gătit-o” de la `ioana` și `mihai` pe Shakshuka |
 | U10 | Cerere de ajutor pe rețetă | 1 | 3 | ✅ | `server/src/modules/help`: `POST`/`GET /recipes/:id/help` (cerere directă, poză opțională), `POST /help/:id/answers`. Client: tabul `help-tab.ts` + `help-request-card.ts`. După „Nu a ieșit”, pagina deschide tabul Ajutor cu cererea evidențiată |
@@ -105,8 +107,8 @@ Legendă: ✅ gata (cu teste) · 🟡 parțial · ⬜ neînceput. „Etapa” vi
 | U12 | Puncte, ranguri, insigne, progres | 1 | 3 | ✅ | `server/src/modules/gamification`: `service.ts` (`award`, `revokeBySource`, `recomputeUser`, `checkTechniqueBadges`, `lockUsers`), `progress.ts` (`GET /users/me/progress`), `GET /gamification/rules`. Client: tabul „Progres” din profil (`features/profile/progress-tab.ts`, `?tab=progres`), pagina `/puncte` (Q3, `features/gamification/points-page.ts`), calculele în `shared/gamification.ts`. Regulile: [docs/gamification.md](docs/gamification.md) |
 | U13 | Provocarea săptămânală | 2 | 5 | ⬜ | `Challenge`, `ChallengePrize`, `ChallengeWinner`, `Sponsor` |
 | U14 | Recomandări mai dificile | rezervă | – | ⬜ | |
-| U15 | Notificări | 2 | 5 | ⬜ | `Notification` |
-| U16 | Raportarea conținutului | 1 | 4 | ⬜ | `Report` |
+| U15 | Notificări | 2 | 5 | 🟡 | Din Sprintul 4 se scriu notificările `REPORT_DECISION` (`server/src/modules/notifications/service.ts`, `notify(tx, [...])`). Lipsesc celelalte tipuri și interfața |
+| U16 | Raportarea conținutului | 1 | 4 | ✅ | `server/src/modules/reports`: `POST /reports` pentru rețete, „Am gătit-o”, comentarii, cereri de ajutor, răspunsuri și profiluri; `targets.ts` (`resolveTarget`) găsește autorul, rețeta și previzualizarea. Raportare dublă (cât e deschisă) 409, propriul conținut 400. Client: `shared/report-menu.ts` („⋮ → Raportează”, ascuns pe conținutul propriu și fără cont) și `shared/report-dialog.ts` |
 | U17 | Privilegii de rang | rezervă | – | ⬜ | |
 | U18 | Vizibilitate publică / privată / doar cu link | 2 | 1 | ✅ | Implementată devreme, pentru că venea aproape gratis odată cu U2: `visibility` + `shareToken`, link `/recipes/:id?share=<token>` |
 
@@ -114,18 +116,18 @@ Legendă: ✅ gata (cu teste) · 🟡 parțial · ⬜ neînceput. „Etapa” vi
 
 | ID | Cerință | Etapă | Sprint | Stare | Note |
 |---|---|---|---|---|---|
-| M1 | Raportări ordonate după prioritate | 1 | 4 | ⬜ | `Report.priority` (se calculează la creare) |
-| M2 | Decizie motivată, comunicată ambelor părți | 1 | 4 | ⬜ | `ModerationDecision` + `Notification` |
+| M1 | Raportări ordonate după prioritate | 1 | 4 | ✅ | `REPORT_PRIORITY` / `reportPriority` în `rules.ts`, calculată la creare și documentată în [docs/gamification.md](docs/gamification.md). Coada ordonează după prioritate, apoi după vechime |
+| M2 | Decizie motivată, comunicată ambelor părți | 1 | 4 | ✅ | `server/src/modules/moderation`: `GET /moderation/reports` (grupate pe țintă, cu previzualizare) și `POST /moderation/reports/:id/decision` (`KEEP`, `HIDE`, `DELETE`, `WARN_AUTHOR`, `SUSPEND_USER`, justificare ≥ 10 caractere). O tranzacție: închide toate raportările deschise pe țintă, retrage punctele, scrie `ModerationDecision`, `AuditLog` și notificările (`messages.ts`). Client: `/moderare` (`features/moderation/`), linkul doar pentru Influenceri și admini |
 | M3 | Validarea propunerilor pentru rețeta săptămânii | rezervă | – | ⬜ | |
-| M4 | Suspendarea temporară | 1 | 4 | 🟡 | **Gata:** `requireAuth` blochează scrierile utilizatorilor cu `suspendedUntil` în viitor (testat). **Lipsă:** endpoint-ul și interfața de suspendare |
-| M5 | Anularea punctelor obținute prin abuz | 2 | 5 | ⬜ | `PointTransaction.revokedAt` |
+| M4 | Suspendarea temporară | 1 | 4 | ✅ | Din coada de moderare (`SUSPEND_USER`, 1–30 de zile) și din `/admin` → Conturi. `requireAuth` blochează scrierile și spune până când: „Contul tău este suspendat până la 11 decembrie 2026 la 14:11…” (`formatDateTime`, ora României) |
+| M5 | Anularea punctelor obținute prin abuz | 2 | 5 | 🟡 | **Gata (Sprint 4):** ascunderea sau ștergerea din moderare retrage automat punctele unui „Am gătit-o” (și +5 ale autorului) sau ale unui sfat util. **Lipsă:** anularea manuală a punctelor unui utilizator |
 
 ### Administrator
 
 | ID | Cerință | Etapă | Sprint | Stare | Note |
 |---|---|---|---|---|---|
-| A1 | Conturi, numirea influencerilor | 1 | 4 | ⬜ | `roleGuard('ADMIN')` în client și `requireRole('ADMIN')` în server există deja |
-| A2 | Categorii și tehnici | 1 | 4 | ⬜ | Citirea e gata (`GET /categories`, `/techniques`, `/ingredients`); lipsește administrarea |
+| A1 | Conturi, numirea influencerilor | 1 | 4 | ✅ | `server/src/modules/admin/users.ts`: `GET /admin/users?q=` (cu e-mailul), `PATCH /admin/users/:id/role` (`USER` ↔ `INFLUENCER`, doar de la Bucătar-șef; conturile ADMIN nu se schimbă), `POST`/`DELETE /admin/users/:id/suspension`. Client: `/admin` → Conturi (`features/admin/users-tab.ts`) |
+| A2 | Categorii și tehnici | 1 | 4 | ✅ | `server/src/modules/admin/catalog.ts`: CRUD pentru categorii, tehnici (o tehnică nouă primește cele 3 insigne) și ingrediente (`isStaple`, `gramsPerMl`, `gramsPerPiece`), sub `/admin`. Nume duplicat 409, element folosit 409 „Categoria este folosită în N rețete”. Client: tabul comun `features/admin/catalog-tab.ts` |
 | A3 | Reguli de punctare configurabile | rezervă | – | ⬜ | Deocamdată se editează în `rules.ts` |
 | A4 | Provocări și rețeta săptămânii | 2 | 5 | ⬜ | `WeeklyRecipe` |
 | A5 | Statistici | rezervă | – | ⬜ | |
@@ -134,10 +136,10 @@ Legendă: ✅ gata (cu teste) · 🟡 parțial · ⬜ neînceput. „Etapa” vi
 
 | ID | Stare | Ce există |
 |---|---|---|
-| Q2 (mobil) | 🟡 | Layout responsiv cu navigare jos pe telefon, text mare la pași, ținte de atingere de cel puțin 44 px. Verificat pe telefon: manual în Sprint 1 (secțiunea 7), apoi Scenariile 1 și 2 cu un script Playwright la lățime de telefon (Sprint 3). Modul pas cu pas (U5) lipsește |
+| Q2 (mobil) | 🟡 | Layout responsiv cu navigare jos pe telefon, text mare la pași, ținte de atingere de cel puțin 44 px. Verificat pe telefon: manual în Sprint 1 (secțiunea 7), apoi Scenariile 1 și 2 cu un script Playwright la lățime de telefon (Sprint 3), iar în Sprintul 4 părțile 3–5 și fluxul de moderare din Scenariul 3, la 390 px. Modul pas cu pas (U5) lipsește |
 | Q6 (imagini mici) | 🟡 | `CloudinaryStorage` redimensionează la 1600 px, cu `quality: auto`. Nu a fost testat cu chei reale |
 | Q7 (securitate) | 🟡 | Parole hash-uite cu argon2, JWT de 15 minute, refresh token rotit în cookie httpOnly, cu detectarea refolosirii, rate limit pe login/înregistrare, validare Zod, verificarea semnăturii binare a imaginilor, Helmet |
-| Q8 (audit) | ⬜ | Tabela `AuditLog` există |
+| Q8 (audit) | ✅ | `server/src/lib/audit.ts` (`audit(tx, …)`), apelat la deciziile de moderare, schimbarea rolului, suspendare și ridicarea ei, catalog și ștergerea unui cont. `GET /admin/audit`, afișat în `/admin` → Jurnal (`features/admin/audit-tab.ts`, textele în `shared/admin.ts`) |
 | CG9 (GDPR) | 🟡 | Consimțământ, vârstă ≥ 16 și ștergerea contului sunt gata (inclusiv pozele din „Am gătit-o” și din cererile de ajutor). **De făcut:** pagina de politică de confidențialitate și găzduirea locală a fonturilor Google (acum `index.html` le încarcă de pe fonts.googleapis.com) |
 
 ## 4. Jurnal de sesiuni
@@ -148,6 +150,7 @@ Legendă: ✅ gata (cu teste) · 🟡 parțial · ⬜ neînceput. „Etapa” vi
 | 2026-12-08 | Năstase Ștefan (+ Claude Code) | Verificare vizuală pe desktop (cont, rețetă, editare, ștergere, parolă, ștergerea contului, plus vizualizarea pe telefon: OK). **U3:** căutare după titlu fără diacritice și fără majuscule (`searchTitle`), cu teste. Testele citesc acum și `server/.env.test.local`, pentru cine are portul 5432 ocupat |
 | 2026-12-08 | Năstase Ștefan (+ Claude Code) | **U3 „Ce am în frigider”:** endpoint `GET /recipes/by-ingredients` cu 6 teste noi, filtrul `ids` pe `GET /ingredients`, tabul nou în Caută (chips cu autocomplete, filtre, „Ai toate ingredientele” / „Îți lipsesc 2: …” pe card, stare în URL). Seed: Shakshuka fără ardei gras, usturoiul devine ingredient de bază (vezi Decizii). **U4:** selectorul de porții și unitățile uzuale pe pagina rețetei (`shared/units.ts`, 14 teste noi); s-a reparat „2 lingură” |
 | 2026-12-09 | Năstase Ștefan (+ Claude Code) | **Sprint 3 (U9–U12)**, pe ramura `feature/U9-U12-gamification`, un commit pe parte. **U12:** serviciul de puncte și insigne, `GET /gamification/rules`, `GET /users/me/progress`; seed-ul trece punctele de start în registru. **U9:** „Am gătit-o” cu poză, puncte după dificultate, limite, ștergere cu retragerea punctelor; un test de concurență a găsit un deadlock, reparat (vezi Decizii). **U10, U11:** cereri de ajutor, răspunsuri, sfat util cu limita lunară; migrația `HelpRequest.photoStorageId`. **Client:** dialogul „Am gătit-o”, taburile „Am gătit-o” și „Ajutor”, sfaturile fixate, tabul „Progres”, pagina `/puncte`. Seed: pasul 5 al Shakshukăi spune „8 minute”, iar `ioana` a observat că 5 sunt de ajuns (Scenariul 1). Verificare finală cu un script Playwright (Scenariile 1 și 2, limita lunară, lățime de telefon): a găsit formularele de răspuns fără `[formGroup]`, reparate. 45 de teste noi pe server (72 în total) și 19 în client (39) |
+| 2026-12-09 | davidutzuu (+ Claude Code) | **Sprint 4 (U6, U7, U16, M1, M2, M4, A1, A2, Q8)**, pe ramura `feature/sprint4-social-moderare`, un commit pe parte. **U6:** aprecieri cu puncte (o dată pe pereche, cel mult 20 în 24 h), comentarii, „Distribuie”. **U7:** colecții private. **U16 + M1:** raportarea, cu prioritate. **M2 + M4:** coada de moderare grupată pe țintă, deciziile cu retragerea punctelor, notificări, suspendare; un test de concurență arată că două decizii simultane dau 200 și 409. **A1 + A2 + Q8:** panoul `/admin` (conturi, rolul de Influencer, suspendări, catalog, jurnal), ștergerea contului în Varianta B, `cristina` devine `USER` în seed. Părțile 1 și 2 verificate în browser de davidutzuu; părțile 3–5 verificate de Claude cu scripturi Playwright locale, pe desktop și la 390 px (au găsit un spațiu lipsă în coadă, un comentariu care descria greșit formatul datei din mesajul de suspendare și textul din Setări, care spunea încă că rețetele se șterg). Final: fluxul de moderare din Scenariul 3 cap-coadă. 52 de teste noi pe server (124) și 22 în client (61) |
 
 ## 5. Decizii de arhitectură
 
@@ -160,7 +163,7 @@ Legendă: ✅ gata (cu teste) · 🟡 parțial · ⬜ neînceput. „Etapa” vi
 | Access token în memorie, refresh token în cookie httpOnly cu calea `/api/v1/auth` | Nu păstrăm token-uri în `localStorage`. Clientul folosește proxy-ul `ng serve` (`client/proxy.conf.mjs`), deci totul e same-origin |
 | Validare cu Zod direct în handler (`Schema.parse(req.body)`) | În Express 5 `req.query` e read-only; `errorHandler` transformă `ZodError` în 400 |
 | Răspuns de eroare uniform: `{ error: { code, message, details? } }` | Clientul îl citește cu `apiErrorMessage()` (`client/src/app/shared/errors.ts`) |
-| Ștergerea unei rețete e logică (`status = DELETED`); ștergerea contului anonimizează rândul `User` și șterge conținutul | Punctele și deciziile de moderare trebuie să rămână consecvente |
+| Ștergerea unei rețete e logică (`status = DELETED`); ștergerea contului anonimizează rândul `User` și șterge conținutul (din Sprintul 4, cu excepția rețetelor publice și „doar cu link”, vezi Varianta B mai jos) | Punctele și deciziile de moderare trebuie să rămână consecvente |
 | `StorageProvider`: `local` (dev) sau `cloudinary` (prod), ales prin `STORAGE_DRIVER` | Un coleg fără chei Cloudinary poate rula aplicația |
 | Punctele se țin ca registru (`PointTransaction`); `User.points` e cache | Permite retragerea punctelor (M5) și limitele lunare/zilnice |
 | `U18` (vizibilitate) implementat în Sprint 1, deși e în Etapa 2 | Costul a fost minim odată cu U2 |
@@ -180,6 +183,22 @@ Legendă: ✅ gata (cu teste) · 🟡 parțial · ⬜ neînceput. „Etapa” vi
 | Listele „Am gătit-o” și „Ajutor” respectă vizibilitatea rețetei (`assertCanView`, cu `?share=`); scrierea (gătit, cerere, răspuns) cere o rețetă vizibilă și publică sau a ta (`assertCanAct`) | Jurnalele unei rețete private nu trebuie să fie publice. O singură regulă pentru toate scrierile, în `recipes/service.ts` |
 | Migrația `HelpRequest.photoStorageId`: ștergerea contului șterge și pozele cererilor de ajutor directe | GDPR (U1). La cererile din „Nu a ieșit”, poza e a `CookLog`-ului și se șterge prin el |
 | Marcarea ca sfat util e definitivă și cere confirmare în client; răspunsul serverului are `alreadyMarked` | Fără „demarcare” în Sprint 3; `alreadyMarked` evită ca clientul să ghicească de ce `pointsAwarded` e 0 |
+| **Aprecieri (U6):** +1 pentru autor (`LIKE_RECEIVED`, `sourceType 'Like'`, `sourceId` = `<userId>:<recipeId>`) o singură dată pe pereche; la retragerea aprecierii punctul se retrage, iar o nouă apreciere nu mai dă puncte dacă există deja o tranzacție pentru aceeași sursă, chiar retrasă. Cel mult 20 de puncte din aprecieri în 24 de ore (fereastră glisantă) pe autor; peste limită aprecierea se înregistrează fără punct. Propria rețetă nu dă puncte. **Comentariile nu dau puncte** | Altfel apreciere–retragere–apreciere ar aduna puncte. Punctele răsplătesc gătitul, nu popularitatea |
+| Aprecierile și comentariile unei rețete „doar cu link” le poate citi oricine are linkul, dar aprecierea și comentariul cer `assertCanAct` (rețetă publică sau proprie) | Aceeași regulă ca la gătit și ajutor (secțiunea 5, mai sus) |
+| **Colecțiile (U7) sunt private.** Numele e unic per utilizator **fără să conteze majusculele** (verificat în service; indexul din DB prinde doar potrivirea exactă). Se pot salva doar rețetele **publice și vizibile, sau ale tale**; aceeași regulă decide ce se afișează și ce se numără. Rețetele ascunse rămân în colecție și reapar dacă redevin vizibile | Aprobat după Partea 2. Rețetele „doar cu link” ale altora nu s-ar putea deschide din colecție |
+| **Prioritatea raportării (M1):** `FOOD_SAFETY` 100, `COPYRIGHT` și `ABUSE` 50, `SPAM` 20, `OTHER` 10, plus 20 dacă raportorul are cel puțin rangul Bucătar. În `rules.ts` (`REPORT_PRIORITY`, `reportPriority`) și în [docs/gamification.md](docs/gamification.md) | Siguranța alimentară e cea mai urgentă; rangul promite că raportările tale contează mai mult |
+| **Raportarea (U16):** la `OTHER` detaliile sunt obligatorii. O nouă raportare a aceluiași conținut de același utilizator e refuzată (409) doar cât timp cea veche e deschisă. Propriul conținut sau propriul cont: 400. Conținutul „doar cu link” se raportează cu `share`. Un cont șters nu se poate raporta | Un moderator are nevoie de context la „Altceva”; după o decizie, conținutul poate fi raportat din nou |
+| **Decizia de moderare (M2):** justificare de cel puțin 10 caractere; `suspendDays` 1–30, doar la `SUSPEND_USER`. Pentru un profil (`USER`) doar `KEEP`, `WARN_AUTHOR` și `SUSPEND_USER`; dacă ținta nu mai există, doar `KEEP`. Moderatorul nu decide pe propriul conținut sau cont (403). Decizia se ia pe raportarea cu prioritatea cea mai mare din grup (la egalitate, cea mai veche) și le închide pe toate cele deschise pe aceeași țintă. Un admin nu poate fi suspendat (403), dar poate fi avertizat. O suspendare mai lungă deja în vigoare nu se scurtează. `HIDE` pe un conținut deja `DELETED` îl lasă `DELETED` | `User` nu are `status`. O singură decizie per țintă evită decizii contradictorii; un test de concurență arată că două decizii simultane dau 200 și 409 |
+| **Ascunderea retrage punctele (M5, parțial):** `HIDE`/`DELETE` pe un „Am gătit-o” retrage punctele celui care a gătit și +5 ale autorului și scade `cookedCount`; pe un răspuns, cele +15 ale sfatului util. Insignele rămân. După retragere, rețeta poate fi punctată din nou printr-un „Am gătit-o” nou (`ALREADY_REWARDED` numără doar tranzacțiile neretrase) | Ca în Scenariul 3; insignele nu se retrag (decizie din Sprintul 3) |
+| **Notificări la decizie:** câte o `REPORT_DECISION` pentru fiecare raportor și pentru autor, cu acțiunea și justificarea (`moderation/messages.ts`). Raportorii nu sunt numiți în notificarea autorului; moderatorul care a raportat și el nu primește notificare pentru propria decizie; la o rețetă ascunsă sau ștearsă notificarea nu are link. Fără interfață până în Sprintul 5 | Confidențialitatea raportorilor. Un link spre o rețetă ascunsă ar da 404 |
+| **Mesajul pentru contul suspendat:** „Contul tău este suspendat până la 11 decembrie 2026 la 14:11. Poți citi, dar nu poți publica sau modifica nimic.” (ora României, `formatDateTime`), fără `details` | Clientul ar afișa primul detaliu în locul mesajului |
+| **Navigare:** „Moderare” (Influencer și admin) stă între „Publică” și „Profil”, „Admin” după el. Linkurile din bara de jos se împart egal pe lățime | Să încapă și 6 linkuri la 390 px |
+| **Rolul de Influencer (A1):** doar `USER` ↔ `INFLUENCER`, și numirea doar de la rangul Bucătar-șef (altfel 400: „Rolul de Influencer se dă doar de la rangul Bucătar-șef (2000 de puncte). Ana are rangul Bucătar, cu 425 de puncte.”). Conturile ADMIN: 403. Același rol încă o dată nu schimbă nimic și nu intră în jurnal. În interfață, sub Bucătar-șef apare doar o explicație, fără buton | Rangul promite moderarea; rolul ADMIN nu se gestionează din aplicație |
+| **Suspendarea din panou (M4):** 1–30 de zile și un motiv de cel puțin 10 caractere. Durata se pune exact cum o alege adminul, deci poate și scurta o suspendare. Ridicarea e idempotentă și intră în jurnal doar dacă era suspendat. Adminul nu se suspendă pe sine și nici alt admin (403). Contul suspendat nu primește notificare; vede data când încearcă să scrie | Adminul trebuie să poată corecta o suspendare greșită; nu există încă un tip de notificare potrivit |
+| **Catalogul (A2):** nume de 2–60 de caractere, unic fără majuscule și fără diacritice (același slug); descrierea tehnicii cel mult 500; `gramsPerMl` în (0, 10], `gramsPerPiece` în (0, 5000]. Redenumirea schimbă și slug-ul. O tehnică nouă primește cele 3 insigne (`techniqueBadges` în `rules.ts`, folosit și de seed), iar redenumirea le actualizează numele. Nu se șterge nimic folosit: o categorie cu rețete (inclusiv șterse logic), o tehnică folosită în rețete sau provocări ori cu insigne câștigate, un ingredient din rețete (409 cu numărul) | Căutarea și „Ce am în frigider” merg pe slug. Cheile străine ar bloca oricum ștergerea, dar cu un mesaj neclar |
+| **Jurnalul (Q8):** `audit(tx, …)` în aceeași tranzacție cu acțiunea. Afișează numele de acum al țintei (un cont șters apare „Cont șters”), iar la catalog numele de la momentul acțiunii. La ștergerea unui cont se scriu doar cifre (rețete păstrate, rețete private șterse) | Jurnalul nu trebuie să păstreze date personale după ștergere |
+| **Ștergerea contului: Varianta B.** Rețetele `PUBLIC` și `LINK` rămân, cu autorul „Cont șters”. Cele `PRIVATE` se șterg fizic dacă nimeni altcineva nu are pe ele „Am gătit-o”, cereri de ajutor sau comentarii; altfel logic (`DELETED`), fără poze. Un cont șters nu mai primește puncte (`award`) și nici notificări (`notify`). Textul din Setări explică ce rămâne | „Am gătit-o”-urile, cererile de ajutor și punctele altora pe acele rețete nu mai dispar prin cascadă (problema din secțiunea 7) |
+| **Seed (Scenariul 3):** `cristina` e `USER` (2400 de puncte, Bucătar-șef), ca adminul s-o numească Influencer în demo. Descrierea insignei de bronz spune „1 rețetă gătită” | Demo-ul arată numirea. Upsert-ul nu schimbă conturile existente, deci într-o bază mai veche ea rămâne Influencer până la `db:reset` |
 
 ## 6. Convenții
 
@@ -220,66 +239,23 @@ Legendă: ✅ gata (cu teste) · 🟡 parțial · ⬜ neînceput. „Etapa” vi
 - `prisma migrate reset` cere confirmare explicită când e rulat de un agent AI. Pentru oameni funcționează normal (`npm run db:reset`).
 - Imaginea Docker `prod` a serverului nu conține Prisma CLI, deci migrațiile în producție necesită un pas separat (de rezolvat în Sprint 6).
 - ESLint nu este configurat încă; există doar Prettier (`.prettierrc` în rădăcină).
-- Ingredientele se aleg doar din catalog. Dacă lipsește un ingredient, se adaugă în `prisma/seed.ts`; administrarea catalogului din interfață vine cu A2.
-- **Ștergerea contului unui autor** (`users/service.ts`, `deleteAccount`) îi șterge fizic rețetele. În cascadă dispar și „Am gătit-o”-urile și cererile de ajutor ale **altora** pe acele rețete, dar pozele lor rămân în stocare, iar punctele primite pentru ele nu se retrag (tranzacțiile n-au cheie străină spre `CookLog`). Observat din cod, netestat. De decis în Sprint 4–5, odată cu M5: fie retragem punctele și ștergem pozele, fie păstrăm rețetele anonimizate.
+- Ingredientele se aleg doar din catalog. Dacă lipsește unul, administratorul îl adaugă din `/admin` → Ingrediente (A2). Clientul ține categoriile și tehnicile în cache până la reîncărcarea paginii, deci o categorie nouă apare în formularul de rețetă abia după reîncărcare.
+- **Ștergerea contului unui autor: rezolvată în Sprintul 4 (Varianta B, secțiunea 5).** Rețetele publice și „doar cu link” rămân, iar „Am gătit-o”-urile și punctele altora pe ele rămân (testat în `users.test.ts`). Rămân două lucruri mai mici, observate din cod: cererile de ajutor ale contului șters se șterg fizic, cu răspunsurile altora pe ele, iar punctele de sfat util pentru acele răspunsuri nu se retrag; un cont suspendat nu își poate șterge contul, pentru că `requireAuth` blochează și `DELETE /users/me`.
 - Formularele reactive au nevoie de `[formGroup]` pe `<form>`: fără `FormsModule`, un `<form>` simplu nu emite `(ngSubmit)`, iar browserul trimite formularul și reîncarcă pagina (găsit la verificarea Sprintului 3).
+- **„Am gătit-o”-urile din seed nu au puncte în registru** (așa e gândit; `cooking.test.ts` verifică). Ca demo-ul moderării să arate retragerea punctelor, cineva (ex. `mihai`) postează întâi un „Am gătit-o” nou, care se raportează și se ascunde.
+- În dezvoltare, autentificarea are o limită de 20 de cereri de login/înregistrare la 15 minute, ținută în memorie. Repornirea serverului o resetează (scripturile Playwright pot da 429 dacă se loghează des).
+- **Windows cu Smart App Control** blochează binding-ul nativ al lui `rolldown` (folosit de `ng build` și de testele clientului). Soluția locală: binding-ul WASM, instalat doar în `client/node_modules`, necomis.
+- Testele (Vitest, în server și în client) dau rar o eroare trecătoare („Cannot find native binding” sau „Cannot read properties of undefined (reading 'config')”); la rerulare trec.
 
 ## 8. Următorii pași
 
-Mai sunt trei sprinturi. Sprintul 4 termină Etapa 1 din raport, Sprintul 5 face Etapa 2, iar Sprintul 6 e lansarea și demo-ul. Scenariul 3 (provocarea cu premii) are nevoie de ambele: raportarea și moderarea din Sprintul 4, provocările din Sprintul 5.
+Mai sunt două sprinturi. Sprintul 5 face Etapa 2, iar Sprintul 6 e lansarea și demo-ul. Scenariul 3 (provocarea cu premii) are nevoie de raportarea și moderarea din Sprintul 4 (gata) și de provocările din Sprintul 5.
 
 Tabelele pentru tot ce urmează **există deja în schemă** (schema e completă din Sprintul 0), deci migrațiile ar trebui să fie mici sau să lipsească. Ce e marcat „propunere” e o sugestie: decideți în echipă și treceți decizia în secțiunea 5.
 
-### Sprint 4 – Social și moderare (Etapa 1)
+### Sprint 4 – Social și moderare (Etapa 1): gata
 
-U6, U7, U16, M1, M2, M4, A1, A2 și Q8 (AuditLog), în cinci părți.
-
-**Partea 1 – U6: aprecieri, comentarii, distribuire**
-
-- Server, modul nou `server/src/modules/social`:
-  - `PUT` și `DELETE /recipes/:id/like`, idempotente. Actualizează `Recipe.likesCount` în aceeași tranzacție; detaliul rețetei primește `likedByMe`.
-  - Puncte: +1 pentru autor (`POINTS.likeReceived`), nu pentru propria rețetă, cel mult `LIMITS.likePointsPerDay` (20) pe zi pentru autor, cu fereastră glisantă de 24 de ore ca la „Am gătit-o”. Extinde `PointSourceType` cu `'Like'`; `Like` are cheie compusă, deci `sourceId` = `<userId>:<recipeId>`.
-  - Propunere: punctul se dă o singură dată pe pereche (utilizator, rețetă). La retragerea aprecierii se retrage și punctul (`revokeBySource`), iar o nouă apreciere nu mai dă puncte dacă există deja o tranzacție pentru aceeași sursă, chiar retrasă. Altfel, apreciere–retragere–apreciere ar aduna puncte.
-  - Comentarii: `GET /recipes/:id/comments` (paginat, doar `VISIBLE`), `POST /recipes/:id/comments` (1–1000 de caractere, cu `assertCanAct`) și `DELETE /comments/:id` (doar autorul comentariului; moderatorii folosesc coada de moderare). Comentariile nu dau puncte: punctele răsplătesc gătitul, nu popularitatea.
-- Client: butonul inimă cu numărul de aprecieri pe pagina rețetei (numărul apare și pe card) și un tab „Comentarii” lângă „Am gătit-o” și „Ajutor”. Pe telefon, „Distribuie” folosește `navigator.share`, cu „Copiază linkul” ca rezervă.
-- Teste: apreciere dublă, propria rețetă, plafonul de 20, retragerea, rețetă privată, comentariu gol.
-
-**Partea 2 – U7: colecții personale**
-
-- `GET` și `POST /collections`, `PATCH` și `DELETE /collections/:id`, `PUT` și `DELETE /collections/:id/items/:recipeId`. Numele e unic per utilizator (`@@unique([userId, name])`), deci un nume repetat primește 409 cu mesaj clar.
-- Propunere: colecțiile sunt private (le vede doar proprietarul). Rețetele altora care au fost șterse sau au devenit private nu se mai afișează în colecție.
-- Client: butonul „Salvează” de pe pagina rețetei deschide un dialog cu colecțiile tale (le bifezi) și „Colecție nouă”; în profilul propriu apare un tab „Colecții”.
-
-**Partea 3 – U16 + M1: raportarea**
-
-- `POST /reports` cu `{ targetType, targetId, reason, details? }`. Ținta trebuie să existe și să fie vizibilă pentru cel care raportează. Nu poți raporta propriul conținut. O singură raportare deschisă pe pereche (raportor, țintă), altfel 409.
-- `Report.priority` se calculează la creare (M1). Propunere: valoarea motivului (`FOOD_SAFETY` 100, `COPYRIGHT` și `ABUSE` 50, `SPAM` 20, `OTHER` 10), plus 20 dacă raportorul are cel puțin rangul Bucătar (`RANKS` din `rules.ts` promite asta). Formula merge în `rules.ts` și în `docs/gamification.md`.
-- Client: „⋮ → Raportează” pe rețetă, în `cooked-tab.ts`, în `help-request-card.ts` (pentru cerere și pentru răspunsuri), pe comentarii și pe profil. Un singur dialog comun, ex. `shared/report-dialog.ts`, cu motivele traduse în `shared/labels.ts`.
-
-**Partea 4 – M2 + M4: coada de moderare**
-
-- `GET /moderation/reports?status=OPEN` cu `requireRole('INFLUENCER', 'ADMIN')`, ordonat după `priority` descrescător, apoi după vechime (cele mai vechi primele). Fiecare raportare vine cu o previzualizare a țintei (text, poză, autor, link). Raportările pe aceeași țintă se grupează.
-- `POST /moderation/reports/:id/decision` cu `{ action, justification, suspendDays? }`. Justificarea e obligatorie (propunere: cel puțin 10 caractere). Totul se face într-o singură tranzacție:
-  - `KEEP`: raportarea devine `DISMISSED`.
-  - `HIDE` sau `DELETE`: ținta devine `HIDDEN` sau `DELETED`. Pentru `CookLog` și `HelpAnswer` se apelează `revokeBySource` (M5). La un `CookLog` reușit și încă vizibil se scade și `Recipe.cookedCount`, ca în `deleteCookLog` din `cooking/service.ts`.
-  - `WARN_AUTHOR`: doar notificarea.
-  - `SUSPEND_USER`: `suspendedUntil` = acum + `suspendDays` (propunere: 1–30 de zile). `requireAuth` blochează deja scrierile unui cont suspendat (M4).
-  - În toate cazurile: toate raportările deschise pe aceeași țintă se închid cu aceeași decizie și se scrie `ModerationDecision`, un rând în `AuditLog` și câte o `Notification` de tip `REPORT_DECISION` pentru raportor și pentru autor, cu justificarea (M2). Interfața notificărilor vine în Sprintul 5, dar rândurile se scriu de acum.
-  - Un moderator nu poate decide asupra propriului conținut.
-- Client: pagina `/moderare` cu `roleGuard('INFLUENCER', 'ADMIN')`, link în navigare doar pentru aceste roluri, și un dialog de decizie.
-- Teste: ordinea după prioritate, 403 pentru `USER`, ascunderea retrage punctele și scade `cookedCount`, contul suspendat nu mai poate scrie, conținutul ascuns dispare din liste.
-
-**Partea 5 – A1 + A2 + Q8: panoul administratorului**
-
-- Q8: un helper `server/src/lib/audit.ts`, ex. `audit(tx, { actorId, action, targetType, targetId, metadata })`, apelat la schimbarea rolului, la suspendare și la ridicarea ei, la deciziile de moderare, la modificările din catalog și la ștergerea unui cont.
-- A1: `GET /admin/users?q=`, `PATCH /admin/users/:id/role` (`USER` ↔ `INFLUENCER`; serverul refuză numirea unui Influencer sub rangul Bucătar-șef), plus `POST` și `DELETE /admin/users/:id/suspension`.
-- A2: administrarea categoriilor, tehnicilor și ingredientelor (inclusiv `isStaple`, `gramsPerMl` și `gramsPerPiece`). Un element folosit deja în rețete nu se poate șterge: 409 cu mesaj clar.
-- Client: pagina `/admin` cu `roleGuard('ADMIN')` și taburile Conturi, Categorii, Tehnici, Ingrediente și Jurnal (ultimele intrări din `AuditLog`).
-- **Pentru Scenariul 3:** în demo, administratorul o numește pe Cristina Influencer, dar în seed ea e deja `INFLUENCER`. Propunere: în seed devine `USER` (are 2400 de puncte, deci e Bucătar-șef) și e numită în timpul demo-ului.
-
-**De decis în Sprintul 4:** ce se întâmplă cu rețetele unui autor care își șterge contul (secțiunea 7). Varianta A: rețetele se șterg, iar punctele și pozele legate de ele se retrag și se șterg explicit, nu prin cascadă. Varianta B: rețetele publice rămân, cu autorul anonimizat („Cont șters”). Cele private se șterg în ambele variante.
-
-**Gata când:** toate testele trec, `ng build` merge, iar în browser merge fluxul raportare → coadă de moderare → ascundere → puncte retrase. Apoi PROGRESS.md actualizat și PR spre `main`.
+U6, U7, U16, M1, M2, M4, A1, A2 și Q8, pe ramura `feature/sprint4-social-moderare` (detalii în secțiunile 3–5). Fluxul raportare → coadă de moderare → ascundere → puncte retrase merge cap-coadă, verificat cu Playwright pe desktop și la 390 px.
 
 ### Sprint 5 – Etapa 2: comunitate și provocări
 
@@ -287,7 +263,7 @@ U15, U8, U5, M5, U13 și A4, în cinci părți. Partea 5 e cea mai mare și e nu
 
 **Partea 1 – U15: notificări**
 
-- Un serviciu `notify(tx, userId, type, message, link)` în `server/src/modules/notifications`. Nimeni nu primește notificări pentru propriile acțiuni.
+- Serviciul `notify(tx, [{ userId, type, message, link }])` există deja în `server/src/modules/notifications/service.ts` (din Sprintul 4, folosit pentru `REPORT_DECISION`; sare peste conturile șterse). Nimeni nu primește notificări pentru propriile acțiuni.
 - Unde se apelează: comentariu nou (pentru autorul rețetei), cerere de ajutor pe rețeta ta, răspuns la cererea ta, sfat util, insignă nouă, rang nou (în `recomputeUser`, când rangul crește), decizie de moderare (deja din Sprintul 4), provocare aprobată sau respinsă, câștigători, urmăritor nou, rețetă nouă de la cineva pe care îl urmărești.
 - `GET /notifications` (paginat, cu `unreadCount`) și `POST /notifications/read` (toate sau o listă de id-uri).
 - Client: un clopoțel cu numărul de necitite în bara de sus (și în navigarea de jos pe telefon), un meniu cu ultimele notificări și pagina `/notificari`. Propunere: interogare la 60 de secunde, fără WebSocket.
@@ -307,15 +283,14 @@ U15, U8, U5, M5, U13 și A4, în cinci părți. Partea 5 e cea mai mare și e nu
 
 **Partea 4 – M5: anularea punctelor obținute prin abuz**
 
-- Ascunderea din Sprintul 4 retrage deja punctele. Rămâne anularea manuală, de către un moderator sau administrator, a punctelor unui utilizator (ex. o serie de „Am gătit-o” cu poze luate de pe internet), vizibilă în tabul Progres ca „anulat de moderare” și în `AuditLog`.
-- Dacă nu s-a făcut în Sprintul 4, implementați decizia despre ștergerea contului unui autor.
+- Ascunderea din Sprintul 4 retrage deja punctele (`revokeBySource` retrage toate tranzacțiile cu aceeași sursă, oricare ar fi motivul). Rămâne anularea manuală, de către un moderator sau administrator, a punctelor unui utilizator (ex. o serie de „Am gătit-o” cu poze luate de pe internet), vizibilă în tabul Progres ca „anulat de moderare” și în `AuditLog` (`audit(tx, …)`). Un loc bun: un buton nou în `/admin` → Conturi.
 
 **Partea 5 – U13 + A4: provocări cu sponsori (Scenariul 3)**
 
-- Administrator (tab-uri noi în `/admin`): sponsorii (`Sponsor`), aprobarea sau respingerea provocărilor (`PENDING_APPROVAL` → `APPROVED` sau `REJECTED`, cu motiv) și rețeta săptămânii (`WeeklyRecipe`, A4), afișată pe Acasă.
+- Administrator (tab-uri noi în `/admin`, `features/admin/admin-page.ts`): sponsorii (`Sponsor`), aprobarea sau respingerea provocărilor (`PENDING_APPROVAL` → `APPROVED` sau `REJECTED`, cu motiv) și rețeta săptămânii (`WeeklyRecipe`, A4), afișată pe Acasă.
 - Influencer, pe o pagină ex. `/provocari/noua`: titlu, descriere, tehnică, început și sfârșit (implicit 7 zile), sponsor și premii pe locuri (`ChallengePrize` cu `placeFrom`–`placeTo`; în Scenariul 3, locul 1 primește un set de tăvi, locurile 2–3 o carte de bucate). Provocarea se salvează ca `DRAFT`, apoi „Trimite spre aprobare”.
 - Ciclul de viață. Propunere, fără job programat: o provocare `APPROVED` e activă cât timp `startsAt ≤ acum < endsAt`, calculat la citire. Închiderea e manuală, cu un buton pentru creator și administrator (`CLOSED`, `closedAt`), cum cere demo-ul. La aprobare se creează insigna (`Badge` cu `challengeId`): „Câștigător – <titlu>”.
-- Participarea: în `cooked-dialog.ts` apare bifa „Particip la provocarea <titlu>” când există o provocare activă (propunere: doar dacă rețeta folosește tehnica provocării). Se completează `CookLog.challengeId` și se acordă `POINTS.challengeParticipation` (+20), o singură dată per utilizator și provocare. O participare ascunsă de moderare pierde și cele 20 de puncte, ca în Scenariul 3.
+- Participarea: în `cooked-dialog.ts` apare bifa „Particip la provocarea <titlu>” când există o provocare activă (propunere: doar dacă rețeta folosește tehnica provocării). Se completează `CookLog.challengeId` și se acordă `POINTS.challengeParticipation` (+20), o singură dată per utilizator și provocare. O participare ascunsă de moderare pierde și cele 20 de puncte, ca în Scenariul 3. Propunere: legați punctele de participare de „Am gătit-o” (`sourceType 'CookLog'`, `sourceId` = id-ul lui, alt `reason`), ca `HIDE` din coada de moderare să le retragă automat. Verificarea „deja răsplătit” a gătitului se uită doar la `COOKED_RECIPE`, deci nu se încurcă.
 - Acasă: bannerul provocării active, cu link spre pagina ei (descriere, premii, sponsor, participări).
 - Câștigătorii: după închidere, creatorul alege câte un câștigător pe loc dintre primele 10 participări vizibile, în ordinea `createdAt`. Fiecare primește +100 (`POINTS.challengeWin`), insigna și o notificare, apoi bifează acordul ca sponsorul să-l contacteze (`ChallengeWinner.contactConsent`). Datele de contact ale câștigătorului le vede doar administratorul, și doar cu acord (GDPR).
 - Teste: tot fluxul Scenariului 3 ca test de integrare.
@@ -329,7 +304,8 @@ U15, U8, U5, M5, U13 și A4, în cinci părți. Partea 5 e cea mai mare și e nu
 - **CG9 (GDPR):** pagina „Politica de confidențialitate”, legată din formularul de înregistrare și din subsol, și fonturile găzduite local (acum `client/src/index.html` le încarcă de pe fonts.googleapis.com).
 - **Calitate:** ESLint (angular-eslint și typescript-eslint), rulat și în CI, și câmpul „Confirmă parola nouă” în setări (secțiunea 7).
 - **Pregătirea demo-ului:**
-  - Înainte de demo, `npm run db:reset` în `server`: baza de dezvoltare conține acum datele de test din verificări.
+  - Înainte de demo, `npm run db:reset` în `server`: baza de dezvoltare conține acum datele de test din verificări. După reset, `cristina` e `USER` (o bază mai veche o are încă `INFLUENCER`, pentru că seed-ul nu schimbă conturile existente).
+  - **Moderarea din Scenariul 3:** „Am gătit-o”-urile din seed nu au puncte, deci participarea care se ascunde trebuie postată în timpul demo-ului (sau înainte, pe baza proaspătă), ca retragerea punctelor să se vadă în Progres.
   - **Limita lunară a sfaturilor utile:** ca a patra marcare să arate mesajul de limită, cele 3 sfaturi anterioare de la `ana` pentru `ioana` trebuie marcate în **aceeași lună calendaristică** (ora României) în care are loc demo-ul.
   - **Textul Scenariului 1** spune „cât îi mai trebuie până la rangul Bucătar”. Andrei are 10 puncte după primul „Am gătit-o”, deci aplicația arată corect „Mai ai 90 de puncte până la **Ajutor de bucătar**” (Bucătar e abia la 300). Prezentarea trebuie să spună rangul corect.
   - Conturi de test pentru toate cele 3 roluri și aplicația publicată pe server, nu pe localhost (cerințe din documentul de scenarii).
