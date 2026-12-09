@@ -1,4 +1,4 @@
-import type { Difficulty, FridgeRecipe, Unit, Visibility } from '../core/api/models';
+import type { BadgeTier, Difficulty, FridgeRecipe, NoPointsReason, PointReason, Unit, Visibility } from '../core/api/models';
 
 export const DIFFICULTY_LABELS: Record<Difficulty, string> = { EASY: 'Ușor', MEDIUM: 'Mediu', HARD: 'Greu' };
 export const DIFFICULTIES = Object.keys(DIFFICULTY_LABELS) as Difficulty[];
@@ -46,6 +46,11 @@ export function countText(n: number, one: string, many: string): string {
   return n === 1 ? `1 ${one}` : `${n} ${needsDe(n) ? 'de ' : ''}${many}`;
 }
 
+/** „1 a gătit-o”, „2 au gătit-o” (U9). */
+export function cookedCountText(n: number): string {
+  return `${n} ${n === 1 ? 'a' : 'au'} gătit-o`;
+}
+
 const MAX_MISSING_NAMES = 4;
 
 /** „Ai toate ingredientele” · „Îți lipsește: ardei gras” · „Îți lipsesc 2: ardei gras, usturoi” (U3). */
@@ -55,6 +60,33 @@ export function missingIngredientsText({ missingCount, missing }: Pick<FridgeRec
   const rest = missingCount - shown.length;
   const names = shown.join(', ') + (rest > 0 ? ` și încă ${rest}` : '');
   return missingCount === 1 ? `Îți lipsește: ${names}` : `Îți lipsesc ${missingCount}: ${names}`;
+}
+
+/** Motivul unei tranzacții de puncte, în istoricul din tabul Progres. */
+export const POINT_REASON_LABELS: Record<PointReason, string> = {
+  COOKED_RECIPE: 'Ai gătit o rețetă',
+  RECIPE_COOKED_BY_OTHER: 'Cineva ți-a gătit rețeta',
+  USEFUL_TIP: 'Sfatul tău a fost marcat util',
+  LIKE_RECEIVED: 'Apreciere primită',
+  CHALLENGE_PARTICIPATION: 'Participare la o provocare',
+  CHALLENGE_WIN: 'Ai câștigat o provocare',
+  ADMIN_ADJUSTMENT: 'Ajustare făcută de echipă',
+};
+
+/** De ce un „Am gătit-o” reușit nu a adus puncte. */
+export const NO_POINTS_REASON_LABELS: Record<NoPointsReason, string> = {
+  OWN_RECIPE: 'Nu primești puncte pentru propria rețetă',
+  ALREADY_REWARDED: 'Ai primit deja puncte pentru rețeta asta',
+  DAILY_LIMIT: 'Ai atins limita de rețete punctate în 24 de ore',
+};
+
+export const BADGE_TIER_LABELS: Record<BadgeTier, string> = { BRONZE: 'bronz', SILVER: 'argint', GOLD: 'aur' };
+
+const DATE_FORMAT = new Intl.DateTimeFormat('ro-RO', { day: 'numeric', month: 'long', year: 'numeric' });
+
+/** „9 decembrie 2026”. */
+export function formatDate(iso: string): string {
+  return DATE_FORMAT.format(new Date(iso));
 }
 
 export function formatMinutes(min: number): string {
