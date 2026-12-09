@@ -102,8 +102,19 @@ export interface RecipeDetail extends Omit<RecipeSummary, 'coverUrl'> {
   steps: { position: number; text: string }[];
   ingredients: RecipeIngredient[];
   techniques: Pick<Technique, 'id' | 'name' | 'slug'>[];
+  /** sfaturile utile fixate sus pe rețetă (U11), cele mai recent marcate, cel mult 3 */
+  usefulTips: UsefulTip[];
+  /** cererile de ajutor vizibile, pentru eticheta tabului „Ajutor (N)” */
+  helpRequestsCount: number;
   isAuthor: boolean;
   updatedAt: string;
+}
+
+export interface UsefulTip {
+  id: string;
+  text: string;
+  author: PublicUser;
+  markedUsefulAt: string;
 }
 
 export interface RecipeInput {

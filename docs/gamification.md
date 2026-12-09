@@ -17,7 +17,10 @@ Valorile de mai jos sunt definite în cod, în [`server/src/modules/gamification
 
 ## Limite anti-abuz (DOC5, Q7)
 
-- **Sfat util:** același autor poate acorda puncte aceluiași utilizator de cel mult **3 ori pe lună**. La a patra marcare, sfatul apare tot fixat sus pe rețetă, dar nu mai aduce puncte (Scenariul 2).
+- **Sfat util:**
+  - Același autor poate acorda puncte aceluiași utilizator de cel mult **3 ori pe lună calendaristică**, socotită după ora României (`Europe/Bucharest`): pe 1 decembrie la 00:30 e deja decembrie, deși serverul, în UTC, e încă în 30 noiembrie. La a patra marcare, sfatul apare tot fixat sus pe rețetă, dar nu mai aduce puncte (Scenariul 2). Perechile diferite (alt autor de rețetă) au limita lor.
+  - Doar **autorul rețetei** marchează, și nu propriul răspuns. Marcarea e definitivă: nu există „demarcare”, iar a doua marcare a aceluiași răspuns nu mai dă puncte.
+  - Pe rețetă apar fixate cele mai recente **3** sfaturi marcate.
 - **Aprecieri:** cel mult **20 de puncte pe zi** din aprecieri primite.
 - **„Am gătit-o”:**
   - Cel mult **5 marcări punctate în ultimele 24 de ore**. Fereastra e glisantă, nu ziua calendaristică: a șasea marcare punctată devine posibilă abia la 24 de ore după prima dintre cele cinci.
