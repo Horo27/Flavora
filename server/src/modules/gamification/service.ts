@@ -28,18 +28,28 @@ export type AwardInput = {
 export type UserStanding = { points: number; rank: Rank; rankChanged: boolean };
 
 /**
- * Blochează rândul utilizatorului până la finalul tranzacției. Două tranzacții care ating
+ * Blochează rândurile utilizatorilor până la finalul tranzacției. Două tranzacții care ating
  * punctele aceluiași utilizator se execută astfel una după alta: altfel, fiecare ar calcula
  * suma fără rândul celeilalte, iar ultima ar suprascrie cache-ul cu o valoare greșită.
- * Apelează-l înainte să verifici o limită (ex. 5 „Am gătit-o” punctate pe zi).
+ * Apelează-l la începutul tranzacției, înainte de orice altă scriere și înainte să verifici
+ * o limită (ex. 5 „Am gătit-o” punctate pe zi), cu toți utilizatorii pe care îi va atinge
+ * tranzacția. Blocarea se face mereu în ordinea id-urilor, ca două tranzacții care ating
+ * aceiași doi utilizatori să nu se blocheze reciproc.
+ *
+ * FOR NO KEY UPDATE, nu FOR UPDATE: inserarea unui rând care referă utilizatorul (CookLog,
+ * PointTransaction) ia FOR KEY SHARE pe rândul lui, care intră în conflict cu FOR UPDATE și
+ * ducea la deadlock între două „Am gătit-o” simultane. NO KEY UPDATE intră în conflict doar
+ * cu el însuși (și cu UPDATE-urile pe User), deci serializează în continuare recalculările.
  */
-export async function lockUser(tx: Tx, userId: string) {
-  await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+export async function lockUsers(tx: Tx, ...userIds: string[]) {
+  const ids = [...new Set(userIds)];
+  if (!ids.length) return;
+  await tx.$queryRaw`SELECT id FROM "User" WHERE id IN (${Prisma.join(ids)}) ORDER BY id FOR NO KEY UPDATE`;
 }
 
 /** points = suma tranzacțiilor nerevocate; rank = rangul corespunzător. */
 export async function recomputeUser(tx: Tx, userId: string): Promise<UserStanding> {
-  await lockUser(tx, userId);
+  await lockUsers(tx, userId);
   const before = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { rank: true } });
   const sum = await tx.pointTransaction.aggregate({ where: { userId, revokedAt: null }, _sum: { amount: true } });
   const points = sum._sum.amount ?? 0;
@@ -71,8 +81,9 @@ export async function revokeBySource(tx: Tx, sourceType: PointSourceType, source
   const where = { sourceType, sourceId, revokedAt: null };
   const active = await tx.pointTransaction.findMany({ where, select: { userId: true } });
   if (!active.length) return [];
+  const userIds = [...new Set(active.map((t) => t.userId))];
+  await lockUsers(tx, ...userIds);
   await tx.pointTransaction.updateMany({ where, data: { revokedAt: new Date() } });
-  const userIds = [...new Set(active.map((t) => t.userId))].sort(); // ordine fixă la blocare
   for (const userId of userIds) await recomputeUser(tx, userId);
   return userIds;
 }
