@@ -115,10 +115,14 @@ export async function deleteRecipe(recipeId: string, user: AuthUser) {
   await prisma.recipe.update({ where: { id: recipeId }, data: { status: 'DELETED' } });
 }
 
-export async function getRecipe(recipeId: string, viewer: AuthUser | undefined, shareToken?: string) {
-  const recipe = await prisma.recipe.findUnique({ where: { id: recipeId }, include: recipeDetailInclude });
-  if (!recipe || recipe.status === 'DELETED') throw notFound('Rețeta nu există');
+type Viewable = { authorId: string; status: string; visibility: string; shareToken: string | null };
 
+/**
+ * Cine poate vedea o rețetă (și ce ține de ea: „Am gătit-o”, cereri de ajutor).
+ * Răspundem 404, nu 403, ca să nu dezvăluim că rețeta există.
+ */
+export function assertCanView(recipe: Viewable | null, viewer: AuthUser | undefined, shareToken?: string): asserts recipe {
+  if (!recipe || recipe.status === 'DELETED') throw notFound('Rețeta nu există');
   const isAuthor = viewer?.id === recipe.authorId;
   const isStaff = viewer?.role === 'ADMIN' || viewer?.role === 'INFLUENCER';
   if (recipe.status === 'HIDDEN' && !isAuthor && !isStaff) throw notFound('Rețeta nu există');
@@ -126,6 +130,11 @@ export async function getRecipe(recipeId: string, viewer: AuthUser | undefined, 
   if (recipe.visibility === 'UNLISTED' && !isAuthor && (!shareToken || shareToken !== recipe.shareToken)) {
     throw notFound('Rețeta nu există');
   }
+}
+
+export async function getRecipe(recipeId: string, viewer: AuthUser | undefined, shareToken?: string) {
+  const recipe = await prisma.recipe.findUnique({ where: { id: recipeId }, include: recipeDetailInclude });
+  assertCanView(recipe, viewer, shareToken);
   return toRecipeDetail(recipe, viewer?.id);
 }
 
