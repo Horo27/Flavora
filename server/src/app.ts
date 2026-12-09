@@ -7,6 +7,7 @@ import { UPLOADS_DIR } from './lib/storage/index.js';
 import { prisma } from './lib/prisma.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import authRoutes from './modules/auth/routes.js';
+import gamificationRoutes from './modules/gamification/routes.js';
 import recipeRoutes from './modules/recipes/routes.js';
 import taxonomyRoutes from './modules/taxonomy/routes.js';
 import userRoutes from './modules/users/routes.js';
@@ -34,6 +35,7 @@ export function createApp() {
   api.use('/auth', authRoutes);
   api.use('/users', userRoutes);
   api.use('/recipes', recipeRoutes);
+  api.use('/gamification', gamificationRoutes);
   api.use('/', taxonomyRoutes); // /categories, /techniques, /ingredients
 
   app.use('/api/v1', api);
