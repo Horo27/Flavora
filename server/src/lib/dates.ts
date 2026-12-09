@@ -33,3 +33,12 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export function last24Hours(now = new Date()): Date {
   return new Date(now.getTime() - DAY_MS);
 }
+
+const DATE_TIME_FORMAT = new Intl.DateTimeFormat('ro-RO', {
+  day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: APP_TIME_ZONE,
+});
+
+/** „12 decembrie 2026 la 14:30”, după ora României (ex. până când e suspendat un cont). */
+export function formatDateTime(at: Date): string {
+  return DATE_TIME_FORMAT.format(at);
+}

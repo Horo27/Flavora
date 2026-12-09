@@ -1,5 +1,6 @@
 import type {
-  BadgeTier, Difficulty, FridgeRecipe, NoPointsReason, PointReason, ReportReason, ReportTarget, Unit, Visibility,
+  BadgeTier, ContentStatus, Difficulty, FridgeRecipe, ModerationAction, NoPointsReason, PointReason, ReportReason, ReportTarget, Unit,
+  Visibility,
 } from '../core/api/models';
 
 export const DIFFICULTY_LABELS: Record<Difficulty, string> = { EASY: 'Ușor', MEDIUM: 'Mediu', HARD: 'Greu' };
@@ -100,6 +101,32 @@ export const REPORT_TARGET_LABELS: Record<ReportTarget, string> = {
   HELP_REQUEST: 'cererea de ajutor',
   HELP_ANSWER: 'răspunsul',
   USER: 'profilul',
+};
+
+/** Ce fel de conținut e raportat, în coada de moderare (M2). */
+export const REPORT_KIND_LABELS: Record<ReportTarget, string> = {
+  RECIPE: 'Rețetă',
+  COOK_LOG: '„Am gătit-o”',
+  COMMENT: 'Comentariu',
+  HELP_REQUEST: 'Cerere de ajutor',
+  HELP_ANSWER: 'Răspuns la o cerere de ajutor',
+  USER: 'Profil',
+};
+
+/** Starea conținutului raportat, când nu mai e vizibil. */
+export const CONTENT_STATUS_LABELS: Record<ContentStatus, string> = {
+  VISIBLE: 'Vizibil',
+  HIDDEN: 'Deja ascuns',
+  DELETED: 'Deja șters',
+};
+
+/** Deciziile de moderare (M2, M4), în ordinea din dialog. */
+export const MODERATION_ACTION_LABELS: Record<ModerationAction, { label: string; hint: string }> = {
+  KEEP: { label: 'Păstrează', hint: 'Nu încalcă regulile. Raportările se închid.' },
+  HIDE: { label: 'Ascunde', hint: 'Nu mai apare nicăieri. Dacă a adus puncte, acestea se retrag.' },
+  DELETE: { label: 'Șterge', hint: 'Ca la ascundere, dar conținutul e marcat ca șters.' },
+  WARN_AUTHOR: { label: 'Avertizează autorul', hint: 'Conținutul rămâne, iar autorul primește un avertisment.' },
+  SUSPEND_USER: { label: 'Suspendă autorul', hint: 'Poate citi, dar nu poate publica nimic câteva zile.' },
 };
 
 export const BADGE_TIER_LABELS: Record<BadgeTier, string> = { BRONZE: 'bronz', SILVER: 'argint', GOLD: 'aur' };

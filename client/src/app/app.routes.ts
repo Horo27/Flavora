@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, guestGuard } from './core/auth/auth.guards';
+import { authGuard, guestGuard, roleGuard } from './core/auth/auth.guards';
 
 // Componentele se încarcă la cerere (lazy), ca pagina inițială să fie mică pe date mobile (Q6).
 export const routes: Routes = [
@@ -13,6 +13,7 @@ export const routes: Routes = [
   { path: 'u/:username', title: 'Profil – Flavora', loadComponent: () => import('./features/profile/profile-page').then((m) => m.ProfilePage) },
   { path: 'colectii/:id', title: 'Colecție – Flavora', canActivate: [authGuard], loadComponent: () => import('./features/collections/collection-page').then((m) => m.CollectionPage) },
   { path: 'puncte', title: 'Cum funcționează punctele – Flavora', loadComponent: () => import('./features/gamification/points-page').then((m) => m.PointsPage) },
+  { path: 'moderare', title: 'Moderare – Flavora', canActivate: [authGuard, roleGuard('INFLUENCER', 'ADMIN')], loadComponent: () => import('./features/moderation/moderation-page').then((m) => m.ModerationPage) },
   { path: 'settings', title: 'Setări cont – Flavora', canActivate: [authGuard], loadComponent: () => import('./features/profile/settings-page').then((m) => m.SettingsPage) },
   { path: '**', title: 'Pagina nu există – Flavora', loadComponent: () => import('./features/layout/not-found-page').then((m) => m.NotFoundPage) },
 ];

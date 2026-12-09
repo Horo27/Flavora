@@ -321,6 +321,66 @@ export interface Report {
   createdAt: string;
 }
 
+// ───────────── Moderare (M1, M2, M4): moderation/ în server ─────────────
+
+export type ModerationAction = 'KEEP' | 'HIDE' | 'DELETE' | 'WARN_AUTHOR' | 'SUSPEND_USER';
+export type ContentStatus = 'VISIBLE' | 'HIDDEN' | 'DELETED';
+
+/** Previzualizarea țintei unei raportări (reports/targets.ts). */
+export interface TargetPreview {
+  /** titlul rețetei sau numele utilizatorului */
+  title: string;
+  text: string | null;
+  photoUrl: string | null;
+  author: PublicUser;
+  /** calea din aplicație, cu ?tab= și ?share= unde e cazul */
+  link: string;
+}
+
+export interface QueueReport {
+  id: string;
+  reason: ReportReason;
+  details: string | null;
+  priority: number;
+  createdAt: string;
+}
+
+/** Raportările deschise pe aceeași țintă. */
+export interface QueueGroup {
+  targetType: ReportTarget;
+  targetId: string;
+  priority: number;
+  reportsCount: number;
+  /** motivele distincte, de la cel mai grav */
+  reasons: ReportReason[];
+  oldestAt: string;
+  /** raportarea pe care se ia decizia; decizia le închide pe toate din grup */
+  reportId: string;
+  reports: QueueReport[];
+  /** null dacă ținta nu mai există */
+  target: { status: ContentStatus | null; preview: TargetPreview } | null;
+}
+
+export interface DecisionInput {
+  action: ModerationAction;
+  /** cel puțin 10 caractere */
+  justification: string;
+  /** 1–30, doar la SUSPEND_USER */
+  suspendDays?: number;
+}
+
+export interface DecisionResult {
+  decision: {
+    id: string;
+    reportId: string;
+    action: ModerationAction;
+    justification: string;
+    suspendDays: number | null;
+    createdAt: string;
+  };
+  closedReports: number;
+}
+
 export interface ApiErrorBody {
   error: { code: string; message: string; details?: Record<string, string[]> | unknown };
 }
