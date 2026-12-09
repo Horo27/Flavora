@@ -17,9 +17,17 @@ Valorile de mai jos sunt definite în cod, în [`server/src/modules/gamification
 
 ## Limite anti-abuz (DOC5, Q7)
 
-- **Sfat util:** același autor poate acorda puncte aceluiași utilizator de cel mult **3 ori pe lună**. La a patra marcare, sfatul apare tot fixat sus pe rețetă, dar nu mai aduce puncte (Scenariul 2).
+- **Sfat util:**
+  - Același autor poate acorda puncte aceluiași utilizator de cel mult **3 ori pe lună calendaristică**, socotită după ora României (`Europe/Bucharest`): pe 1 decembrie la 00:30 e deja decembrie, deși serverul, în UTC, e încă în 30 noiembrie. La a patra marcare, sfatul apare tot fixat sus pe rețetă, dar nu mai aduce puncte (Scenariul 2). Perechile diferite (alt autor de rețetă) au limita lor.
+  - Doar **autorul rețetei** marchează, și nu propriul răspuns. Marcarea e definitivă: nu există „demarcare”, iar a doua marcare a aceluiași răspuns nu mai dă puncte.
+  - Pe rețetă apar fixate cele mai recente **3** sfaturi marcate.
 - **Aprecieri:** cel mult **20 de puncte pe zi** din aprecieri primite.
-- **„Am gătit-o”:** cel mult **5 marcări punctate pe zi**. Nu primești puncte pentru propria rețetă și nici de două ori pentru aceeași rețetă.
+- **„Am gătit-o”:**
+  - Cel mult **5 marcări punctate în ultimele 24 de ore**. Fereastra e glisantă, nu ziua calendaristică: a șasea marcare punctată devine posibilă abia la 24 de ore după prima dintre cele cinci.
+  - Nu primești puncte pentru propria rețetă și nici de două ori pentru aceeași rețetă. Dacă ștergi un „Am gătit-o” punctat, punctele se retrag și rețeta poate fi punctată din nou.
+  - **Poza e obligatorie la „Mi-a ieșit”**: e dovada că ai gătit, iar de ea depind punctele. La „Nu a ieșit” poza e opțională, dar nota e obligatorie, pentru că descrie problema și devine cererea de ajutor.
+  - Autorul primește +5 **doar când cel care a gătit primește și el puncte**, ca gătitul repetat să nu adune puncte.
+  - Ștergerea unui „Am gătit-o” retrage atât punctele celui care a gătit, cât și cele +5 ale autorului.
 - **Retragere:** când un conținut este ascuns sau șters de moderare, punctele legate de el se retrag automat (Scenariul 3, M5).
 
 ## Ranguri
@@ -44,10 +52,20 @@ Fiecare tehnică (Prăjire, Coacere, Frământare etc.) are trei niveluri de ins
 
 Insignele sunt deja create în baza de date de seed (tabela `Badge`, `kind = TECHNIQUE`).
 
-## Cum se implementează (Sprint 3)
+Cum se numără:
 
-- Fiecare acordare de puncte e un rând în **`PointTransaction`** (registru). `User.points` e doar un cache.
-- Retragerea punctelor setează `revokedAt` pe tranzacții și recalculează `User.points` și `User.rank`.
-- Câmpurile `sourceType` și `sourceId` leagă tranzacția de obiectul care a generat-o (`CookLog`, `HelpAnswer`, `Challenge`), ca retragerea să le poată găsi.
+- Se numără **rețete distincte**: aceeași rețetă gătită de mai multe ori contează o singură dată.
+- **Rețetele tale nu se numără**, la fel ca la puncte.
+- Contează doar „Am gătit-o” reușite (`SUCCESS`) și vizibile.
+- **Insignele nu se retrag.** Dacă ștergi ulterior un „Am gătit-o”, punctele lui se retrag, dar insigna obținută rămâne. Tabul Progres arată numărul curent de rețete, deci poți avea, de exemplu, argintul cu doar 4 rețete numărate.
+
+## Cum se implementează
+
+Codul e în `server/src/modules/gamification/`: `service.ts` (registrul și insignele), `progress.ts` (tabul Progres), `routes.ts` (`GET /gamification/rules`). „Am gătit-o” e în `server/src/modules/cooking/`.
+
+- Fiecare acordare de puncte e un rând în **`PointTransaction`** (registru). `User.points` și `User.rank` sunt doar un cache, recalculat din registru (`recomputeUser`) după fiecare acordare sau retragere.
+- Retragerea punctelor (`revokeBySource`) setează `revokedAt` pe tranzacții și recalculează fiecare utilizator afectat.
+- Câmpurile `sourceType` și `sourceId` leagă tranzacția de obiectul care a generat-o, ca retragerea să le poată găsi. Valori: `'CookLog'`, `'HelpAnswer'` și `'Seed'` (punctele de start ale conturilor demo, ca ajustare `ADMIN_ADJUSTMENT`, ca registrul să fie egal cu punctele din seed).
 - `grantedById` reține cine a acordat punctele, pentru limita de 3 sfaturi utile pe lună pentru aceeași pereche autor–utilizator.
-- Serviciul propus: `server/src/modules/gamification/service.ts`, cu `award(...)`, `revokeBySource(...)`, `recomputeUser(...)` și `checkTechniqueBadges(...)`, toate apelate în aceeași tranzacție cu acțiunea care le declanșează.
+- Toate funcțiile din `service.ts` (`award`, `revokeBySource`, `recomputeUser`, `checkTechniqueBadges`) primesc clientul tranzacției și se apelează în aceeași tranzacție cu acțiunea care le declanșează.
+- **Concurență:** `lockUsers` blochează rândurile utilizatorilor (`SELECT … FOR NO KEY UPDATE`, în ordinea id-urilor) la începutul tranzacției, înainte de verificarea unei limite. Altfel, două „Am gătit-o” trimise simultan ar putea trece amândouă de limită, iar două recalculări simultane și-ar suprascrie suma. `recomputeUser` îl apelează și el. Nu folosim `FOR UPDATE`, pentru că intră în conflict cu lock-ul pe care Postgres îl pune la inserarea unui rând care referă utilizatorul (cheia străină), iar două „Am gătit-o” simultane ajungeau în deadlock (testat în `cooking.test.ts`).

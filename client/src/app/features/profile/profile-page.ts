@@ -1,23 +1,31 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, input } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { RouterLink } from '@angular/router';
+import { MatTabsModule } from '@angular/material/tabs';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { RecipesApi } from '../../core/api/recipes.api';
 import { UsersApi } from '../../core/api/users.api';
 import { AuthService } from '../../core/auth/auth.service';
+import { pointsText } from '../../shared/gamification';
+import { countText } from '../../shared/labels';
 import { RecipeCard } from '../../shared/recipe-card';
+import { ProgressTab } from './progress-tab';
 
 /**
- * Profilul unui utilizator. Sprint 3 adaugă tabul „Progres” (U12): puncte, rang următor, insigne pe tehnici.
- * Sprint 5 adaugă butonul „Urmărește” (U8).
+ * Profilul unui utilizator. Pe profilul propriu, tabul „Progres” (U12): puncte, rang următor,
+ * insigne pe tehnici și istoricul punctelor. Sprint 5 adaugă butonul „Urmărește” (U8).
  */
 @Component({
   selector: 'app-profile-page',
-  imports: [RouterLink, RecipeCard, MatButtonModule, MatIconModule, MatChipsModule, MatProgressSpinnerModule],
+  imports: [
+    NgTemplateOutlet, RouterLink, RecipeCard, MatButtonModule, MatIconModule, MatChipsModule, MatProgressSpinnerModule,
+    MatTabsModule, ProgressTab,
+  ],
   template: `
     @if (profile.isLoading()) {
       <mat-spinner diameter="40" />
@@ -33,11 +41,11 @@ import { RecipeCard } from '../../shared/recipe-card';
         }
         <div>
           <h1>{{ p.displayName }}</h1>
-          <p class="muted">&#64;{{ p.username }} · {{ p.rankLabel }} · {{ p.points }} puncte</p>
+          <p class="muted">&#64;{{ p.username }} · {{ p.rankLabel }} · {{ pts(p.points) }}</p>
           @if (p.bio) {
             <p>{{ p.bio }}</p>
           }
-          <p class="muted">{{ p.recipesCount }} rețete publice · {{ p.followersCount }} urmăritori</p>
+          <p class="muted">{{ count(p.recipesCount, 'rețetă publică', 'rețete publice') }} · {{ count(p.followersCount, 'urmăritor', 'urmăritori') }}</p>
           @if (isMe()) {
             <a mat-stroked-button routerLink="/settings"><mat-icon>settings</mat-icon> Setări cont</a>
           }
@@ -53,14 +61,32 @@ import { RecipeCard } from '../../shared/recipe-card';
         </mat-chip-set>
       }
 
-      <h2>{{ isMe() ? 'Rețetele mele' : 'Rețete' }}</h2>
-      <div class="recipe-grid">
-        @for (r of recipes.value(); track r.id) {
-          <app-recipe-card [recipe]="r" />
-        } @empty {
-          <p class="empty-state">Nicio rețetă încă.</p>
-        }
-      </div>
+      <ng-template #recipeGrid>
+        <div class="recipe-grid">
+          @for (r of recipes.value(); track r.id) {
+            <app-recipe-card [recipe]="r" />
+          } @empty {
+            <p class="empty-state">Nicio rețetă încă.</p>
+          }
+        </div>
+      </ng-template>
+
+      @if (isMe()) {
+        <!-- Progresul e doar pe profilul propriu (U12); tabul activ stă în URL: ?tab=progres -->
+        <mat-tab-group class="tabs" mat-stretch-tabs="false" [selectedIndex]="tab() === 'progres' ? 1 : 0" (selectedIndexChange)="selectTab($event)">
+          <mat-tab label="Rețetele mele">
+            <ng-template matTabContent>
+              <div class="tab-body"><ng-container [ngTemplateOutlet]="recipeGrid" /></div>
+            </ng-template>
+          </mat-tab>
+          <mat-tab label="Progres">
+            <ng-template matTabContent><app-progress-tab /></ng-template>
+          </mat-tab>
+        </mat-tab-group>
+      } @else {
+        <h2>Rețete</h2>
+        <ng-container [ngTemplateOutlet]="recipeGrid" />
+      }
     }
   `,
   styles: `
@@ -68,6 +94,8 @@ import { RecipeCard } from '../../shared/recipe-card';
     .header h1 { margin: 0; }
     .avatar { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
     .placeholder { display: grid; place-items: center; background: var(--mat-sys-secondary-container); }
+    .tabs { margin-top: 24px; }
+    .tab-body { padding-top: 16px; }
     @media (max-width: 720px) { .header { flex-direction: column; align-items: center; text-align: center; } }
   `,
 })
@@ -75,8 +103,23 @@ export class ProfilePage {
   private readonly users = inject(UsersApi);
   private readonly recipesApi = inject(RecipesApi);
   private readonly auth = inject(AuthService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   readonly username = input.required<string>();
+  protected readonly pts = pointsText;
+  protected readonly count = countText;
+  /** ?tab=progres */
+  readonly tab = input<string>();
+
+  protected selectTab(index: number) {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tab: index === 1 ? 'progres' : 'retete' },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
   protected readonly isMe = computed(() => this.auth.user()?.username.toLowerCase() === this.username().toLowerCase());
 
   protected readonly profile = rxResource({

@@ -17,7 +17,25 @@ export const recipeDetailInclude = {
     include: { ingredient: { select: { id: true, name: true, isStaple: true, gramsPerMl: true, gramsPerPiece: true } } },
   },
   techniques: { include: { technique: { select: { id: true, name: true, slug: true } } } },
+  _count: { select: { helpRequests: { where: { status: 'VISIBLE' } } } },
 } satisfies Prisma.RecipeInclude;
+
+/** Sfaturile utile fixate sus pe rețetă (U11): cele mai recente marcate. */
+export const USEFUL_TIPS_ON_RECIPE = 3;
+
+export const usefulTipSelect = {
+  id: true,
+  text: true,
+  markedUsefulAt: true,
+  user: { select: publicUserSelect },
+} satisfies Prisma.HelpAnswerSelect;
+
+type UsefulTipRow = Prisma.HelpAnswerGetPayload<{ select: typeof usefulTipSelect }>;
+
+export function toUsefulTip(a: UsefulTipRow) {
+  return { id: a.id, text: a.text, author: toPublicUser(a.user), markedUsefulAt: a.markedUsefulAt! };
+}
+export type UsefulTip = ReturnType<typeof toUsefulTip>;
 
 type SummaryRow = Prisma.RecipeGetPayload<{ include: typeof recipeSummaryInclude }>;
 type DetailRow = Prisma.RecipeGetPayload<{ include: typeof recipeDetailInclude }>;
@@ -41,7 +59,15 @@ export function toRecipeSummary(r: SummaryRow) {
 }
 export type RecipeSummary = ReturnType<typeof toRecipeSummary>;
 
-export function toRecipeDetail(r: DetailRow, viewerId?: string) {
+/** Rezultat „Ce am în frigider” (U3): `missing` exclude ingredientele de bază (isStaple). */
+export type MissingIngredient = { id: number; name: string };
+export type FridgeRecipe = RecipeSummary & { missingCount: number; missing: MissingIngredient[] };
+
+export function toFridgeRecipe(r: SummaryRow, missingCount: number, missing: MissingIngredient[]): FridgeRecipe {
+  return { ...toRecipeSummary(r), missingCount, missing };
+}
+
+export function toRecipeDetail(r: DetailRow, viewerId: string | undefined, usefulTips: UsefulTip[]) {
   const isAuthor = viewerId === r.authorId;
   return {
     id: r.id,
@@ -70,6 +96,8 @@ export function toRecipeDetail(r: DetailRow, viewerId?: string) {
       note: i.note,
     })),
     techniques: r.techniques.map((t) => t.technique),
+    usefulTips,
+    helpRequestsCount: r._count.helpRequests,
     isAuthor,
     createdAt: r.createdAt,
     updatedAt: r.updatedAt,

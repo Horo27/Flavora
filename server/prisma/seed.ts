@@ -7,7 +7,8 @@
 import argon2 from 'argon2';
 import { prisma } from '../src/lib/prisma.js';
 import { slugify } from '../src/lib/slug.js';
-import { TECHNIQUE_BADGE_THRESHOLDS } from '../src/modules/gamification/rules.js';
+import { rankForPoints, TECHNIQUE_BADGE_THRESHOLDS } from '../src/modules/gamification/rules.js';
+import { award, checkTechniqueBadges } from '../src/modules/gamification/service.js';
 import type { Difficulty, Role, Unit } from '../src/generated/prisma/enums.js';
 
 export const DEMO_PASSWORD = 'Flavora2026';
@@ -40,7 +41,7 @@ const INGREDIENTS: [string, boolean, number | null, number | null][] = [
   ['smântână', false, 1, null], ['iaurt', false, 1.03, null], ['brânză telemea', false, null, null], ['cașcaval', false, null, null],
   ['mozzarella', false, null, 125], ['parmezan', false, null, null], ['brânză de vaci', false, null, null], ['frișcă', false, 1, null],
   ['roșii', false, null, 120], ['roșii din conservă', false, 1.05, null], ['pastă de roșii', false, 1.1, null], ['ceapă', false, null, 110],
-  ['ceapă verde', false, null, 15], ['usturoi', false, null, 5], ['cartofi', false, null, 170], ['morcovi', false, null, 70],
+  ['ceapă verde', false, null, 15], ['usturoi', true, null, 5], ['cartofi', false, null, 170], ['morcovi', false, null, 70],
   ['ardei gras', false, null, 150], ['ardei iute', false, null, 10], ['castraveți', false, null, 200], ['dovlecel', false, null, 250],
   ['vinete', false, null, 300], ['varză', false, null, null], ['conopidă', false, null, null], ['broccoli', false, null, null],
   ['spanac', false, null, null], ['ciuperci', false, null, 20], ['mazăre', false, 0.6, null], ['fasole boabe', false, 0.8, null],
@@ -87,19 +88,19 @@ const RECIPES: SeedRecipe[] = [
   {
     author: 'ana',
     title: 'Shakshuka',
-    description: 'Ouă înăbușite în sos de roșii și ardei. Gata în 25 de minute, dintr-o singură tigaie.',
+    description: 'Ouă înăbușite în sos de roșii. Gata în 25 de minute, dintr-o singură tigaie.',
     category: 'Mic dejun', servings: 4, prepMinutes: 25, difficulty: 'EASY', techniques: ['Înăbușire', 'Sotare'],
     ingredients: [
       ['ouă', 6, 'PIECE'], ['roșii', 4, 'PIECE', 'tăiate cubulețe'], ['ceapă', 1, 'PIECE', 'tocată'],
-      ['ardei gras', 1, 'PIECE'], ['usturoi', 2, 'PIECE'], ['brânză telemea', 100, 'G', 'sfărâmată'],
+      ['usturoi', 2, 'PIECE'], ['brânză telemea', 100, 'G', 'sfărâmată'],
       ['boia dulce', 1, 'TSP'], ['ulei de măsline', 2, 'TBSP'], ['sare', null, 'TO_TASTE'], ['piper', null, 'TO_TASTE'],
     ],
     steps: [
-      'Încinge uleiul într-o tigaie largă și călește ceapa și ardeiul 5 minute, până se înmoaie.',
+      'Încinge uleiul într-o tigaie largă și călește ceapa 5 minute, până se înmoaie.',
       'Adaugă usturoiul și boiaua și amestecă 30 de secunde.',
       'Pune roșiile, sare și piper, apoi lasă sosul să scadă 8–10 minute.',
       'Fă 6 adâncituri în sos și sparge câte un ou în fiecare.',
-      'Acoperă tigaia și gătește 5 minute, până se încheagă albușul, dar gălbenușul rămâne moale.',
+      'Acoperă tigaia și gătește 8 minute, până se încheagă albușul.',
       'Presară telemeaua și servește imediat, cu pâine.',
     ],
   },
@@ -192,6 +193,14 @@ const RECIPES: SeedRecipe[] = [
   },
 ];
 
+// „Am gătit-o” pentru Scenariul 1: Andrei vede în tabul Shakshukăi ce au observat alții
+// (pasul 5 spune 8 minute, iar Ioana a observat că 5 sunt de ajuns). Fără poze: vin în Sprint 6.
+// Seed-ul nu acordă puncte pentru ele (punctele demo vin din ajustarea „Seed”), doar insignele.
+const COOK_LOGS: { recipe: string; user: string; note: string; daysAgo: number }[] = [
+  { recipe: 'Shakshuka', user: 'mihai', note: 'Prima mea shakshuka! Am pus și un ardei iute în sos și a mers perfect cu pâine prăjită.', daysAgo: 5 },
+  { recipe: 'Shakshuka', user: 'ioana', note: 'Ouăle ies mai bine la 5 minute, nu la 8: gălbenușul rămâne moale.', daysAgo: 2 },
+];
+
 async function main() {
   console.log('Seed Flavora...');
 
@@ -239,13 +248,22 @@ async function main() {
         bio: u.bio || null,
         role: u.role,
         points: u.points,
-        rank: u.points >= 2000 ? 'BUCATAR_SEF' : u.points >= 800 ? 'SOUS_CHEF' : u.points >= 300 ? 'BUCATAR' : u.points >= 100 ? 'AJUTOR_DE_BUCATAR' : 'INCEPATOR',
+        rank: rankForPoints(u.points),
         passwordHash,
         birthDate: new Date('2000-01-01T00:00:00Z'),
         gdprConsentAt: new Date(),
       },
     });
     userIds[u.username] = user.id;
+
+    // Punctele de start ale personajelor intră în registru ca ajustare, ca User.points (cache)
+    // să fie egal cu suma tranzacțiilor. Fără ea, primul recalcul i-ar aduce la 0.
+    const seeded = await prisma.pointTransaction.findFirst({ where: { userId: user.id, sourceType: 'Seed' } });
+    if (u.points > 0 && !seeded) {
+      await prisma.$transaction((tx) =>
+        award(tx, { userId: user.id, amount: u.points, reason: 'ADMIN_ADJUSTMENT', sourceType: 'Seed', sourceId: user.id }),
+      );
+    }
   }
 
   const categories = Object.fromEntries((await prisma.category.findMany()).map((c) => [c.name, c.id]));
@@ -261,6 +279,7 @@ async function main() {
       data: {
         authorId,
         title: r.title,
+        searchTitle: slugify(r.title),
         description: r.description,
         categoryId: categories[r.category],
         servings: r.servings,
@@ -277,6 +296,30 @@ async function main() {
     });
   }
 
+  for (const c of COOK_LOGS) {
+    const author = RECIPES.find((r) => r.title === c.recipe)!.author;
+    const recipe = await prisma.recipe.findFirstOrThrow({
+      where: { title: c.recipe, authorId: userIds[author] },
+      select: { id: true, techniques: { select: { techniqueId: true } } },
+    });
+    const userId = userIds[c.user];
+    if (await prisma.cookLog.findFirst({ where: { recipeId: recipe.id, userId, note: c.note } })) continue;
+    await prisma.$transaction(async (tx) => {
+      await tx.cookLog.create({
+        data: { recipeId: recipe.id, userId, outcome: 'SUCCESS', note: c.note, createdAt: new Date(Date.now() - c.daysAgo * 86_400_000) },
+      });
+      await checkTechniqueBadges(tx, userId, recipe.techniques.map((t) => t.techniqueId));
+    });
+  }
+
+  // cookedCount după numărul real de „Am gătit-o” reușite și vizibile
+  const cooked = await prisma.cookLog.groupBy({ by: ['recipeId'], where: { outcome: 'SUCCESS', status: 'VISIBLE' }, _count: true });
+  const cookedByRecipe = new Map(cooked.map((c) => [c.recipeId, c._count]));
+  for (const r of await prisma.recipe.findMany({ select: { id: true, cookedCount: true } })) {
+    const cookedCount = cookedByRecipe.get(r.id) ?? 0;
+    if (r.cookedCount !== cookedCount) await prisma.recipe.update({ where: { id: r.id }, data: { cookedCount } });
+  }
+
   const counts = {
     categories: await prisma.category.count(),
     techniques: await prisma.technique.count(),
@@ -284,6 +327,7 @@ async function main() {
     badges: await prisma.badge.count(),
     users: await prisma.user.count(),
     recipes: await prisma.recipe.count(),
+    cookLogs: await prisma.cookLog.count(),
   };
   console.log('Gata:', counts);
 }

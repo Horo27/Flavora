@@ -78,6 +78,12 @@ export interface RecipeSummary {
   createdAt: string;
 }
 
+/** Rezultat „Ce am în frigider” (U3); `missing` nu conține ingredientele de bază (`isStaple`). */
+export interface FridgeRecipe extends RecipeSummary {
+  missingCount: number;
+  missing: { id: number; name: string }[];
+}
+
 export interface RecipeIngredient {
   ingredientId: number;
   name: string;
@@ -96,8 +102,19 @@ export interface RecipeDetail extends Omit<RecipeSummary, 'coverUrl'> {
   steps: { position: number; text: string }[];
   ingredients: RecipeIngredient[];
   techniques: Pick<Technique, 'id' | 'name' | 'slug'>[];
+  /** sfaturile utile fixate sus pe rețetă (U11), cele mai recent marcate, cel mult 3 */
+  usefulTips: UsefulTip[];
+  /** cererile de ajutor vizibile, pentru eticheta tabului „Ajutor (N)” */
+  helpRequestsCount: number;
   isAuthor: boolean;
   updatedAt: string;
+}
+
+export interface UsefulTip {
+  id: string;
+  text: string;
+  author: PublicUser;
+  markedUsefulAt: string;
 }
 
 export interface RecipeInput {
@@ -118,6 +135,124 @@ export interface Paginated<T> {
   page: number;
   pageSize: number;
   total: number;
+}
+
+// ───────────── Gamification (U9–U12): cooking/, help/, gamification/ în server ─────────────
+
+export type CookOutcome = 'SUCCESS' | 'FAILED';
+export type BadgeTier = 'BRONZE' | 'SILVER' | 'GOLD';
+export type PointReason =
+  | 'COOKED_RECIPE'
+  | 'RECIPE_COOKED_BY_OTHER'
+  | 'USEFUL_TIP'
+  | 'LIKE_RECEIVED'
+  | 'CHALLENGE_PARTICIPATION'
+  | 'CHALLENGE_WIN'
+  | 'ADMIN_ADJUSTMENT';
+/** de ce un „Am gătit-o” reușit nu a adus puncte */
+export type NoPointsReason = 'OWN_RECIPE' | 'ALREADY_REWARDED' | 'DAILY_LIMIT';
+
+export interface CookLog {
+  id: string;
+  recipeId: string;
+  outcome: CookOutcome;
+  note: string | null;
+  photoUrl: string | null;
+  author: PublicUser;
+  createdAt: string;
+}
+
+export interface CookReward {
+  points: number;
+  noPointsReason?: NoPointsReason;
+  badges: { id: number; name: string }[];
+  rankUp?: { rank: Rank; label: string };
+}
+
+/** Răspunsul la POST /recipes/:id/cooked: `reward` doar la succes, `helpRequestId` doar la eșec. */
+export interface CookResult {
+  cookLog: CookLog;
+  reward?: CookReward;
+  helpRequestId?: string;
+}
+
+export interface HelpAnswer {
+  id: string;
+  helpRequestId: string;
+  text: string;
+  isUsefulTip: boolean;
+  markedUsefulAt: string | null;
+  author: PublicUser;
+  createdAt: string;
+}
+
+export interface HelpRequest {
+  id: string;
+  recipeId: string;
+  description: string;
+  photoUrl: string | null;
+  /** creată automat dintr-un „Nu a ieșit” */
+  fromFailedCook: boolean;
+  author: PublicUser;
+  createdAt: string;
+  /** întâi sfaturile utile, apoi celelalte, de la cel mai vechi la cel mai nou */
+  answers: HelpAnswer[];
+}
+
+export interface MarkUsefulResult {
+  answer: HelpAnswer;
+  pointsAwarded: number;
+  /** sfatul a fost fixat, dar perechea autor → utilizator a atins limita lunară */
+  limitReached: boolean;
+  alreadyMarked: boolean;
+}
+
+export interface RankRule {
+  rank: Rank;
+  label: string;
+  minPoints: number;
+  unlocks: string;
+}
+
+export interface GamificationRules {
+  points: {
+    cookedRecipe: Record<Difficulty, number>;
+    recipeCookedByOther: number;
+    usefulTip: number;
+    challengeParticipation: number;
+    challengeWin: number;
+    likeReceived: number;
+  };
+  limits: { usefulTipsSamePairPerMonth: number; likePointsPerDay: number; cookedRecipesPerDay: number };
+  ranks: RankRule[];
+  techniqueBadgeThresholds: Record<BadgeTier, number>;
+}
+
+export interface TechniqueProgress {
+  id: number;
+  name: string;
+  /** rețete distincte ale altora, gătite cu succes cu tehnica asta */
+  recipesCooked: number;
+  tiers: { badgeId: number; name: string; tier: BadgeTier; threshold: number; awardedAt: string | null }[];
+}
+
+export interface PointHistoryItem {
+  id: string;
+  amount: number;
+  reason: PointReason;
+  createdAt: string;
+  revoked: boolean;
+  recipe: { id: string; title: string } | null;
+}
+
+export interface Progress {
+  points: number;
+  rank: Rank;
+  rankLabel: string;
+  nextRank: (RankRule & { pointsToGo: number }) | null;
+  techniques: TechniqueProgress[];
+  /** ultimele 20 de tranzacții, cele mai noi primele */
+  transactions: PointHistoryItem[];
 }
 
 export interface ApiErrorBody {

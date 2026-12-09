@@ -6,6 +6,7 @@ import { ChangePasswordBody, DeleteAccountBody, UpdateProfileBody } from './sche
 import { toPrivateUser, toPublicUser } from './serializers.js';
 import * as users from './service.js';
 import { REFRESH_COOKIE } from '../auth/routes.js';
+import { getProgress } from '../gamification/progress.js';
 
 const router = Router();
 
@@ -31,6 +32,11 @@ router.delete('/me', requireAuth, async (req, res) => {
   await users.deleteAccount(req.user!.id, password);
   res.clearCookie(REFRESH_COOKIE, { path: '/api/v1/auth' });
   res.status(204).end();
+});
+
+// Înainte de /:username, altfel „me” ar fi tratat ca nume de utilizator.
+router.get('/me/progress', requireAuth, async (req, res) => {
+  res.json({ progress: await getProgress(req.user!.id) });
 });
 
 router.get('/:username', async (req, res) => {

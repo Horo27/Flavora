@@ -2,13 +2,18 @@ import { Router } from 'express';
 import { badRequest } from '../../lib/errors.js';
 import { assertImageSignature, imageUpload } from '../../lib/upload.js';
 import { optionalAuth, requireAuth } from '../../middleware/auth.js';
-import { CreateRecipeBody, GetRecipeQuery, ListRecipesQuery, UpdateRecipeBody } from './schemas.js';
+import { ByIngredientsQuery, CreateRecipeBody, GetRecipeQuery, ListRecipesQuery, UpdateRecipeBody } from './schemas.js';
 import * as recipes from './service.js';
 
 const router = Router();
 
 router.get('/', optionalAuth, async (req, res) => {
   res.json(await recipes.listRecipes(ListRecipesQuery.parse(req.query), req.user));
+});
+
+// „Ce am în frigider” (U3). Trebuie înaintea lui /:id, altfel „by-ingredients” e tratat ca id
+router.get('/by-ingredients', optionalAuth, async (req, res) => {
+  res.json(await recipes.listByIngredients(ByIngredientsQuery.parse(req.query)));
 });
 
 router.get('/:id', optionalAuth, async (req, res) => {

@@ -1,6 +1,15 @@
-import type { Difficulty, Unit, Visibility } from '../core/api/models';
+import type { BadgeTier, Difficulty, FridgeRecipe, NoPointsReason, PointReason, Unit, Visibility } from '../core/api/models';
 
 export const DIFFICULTY_LABELS: Record<Difficulty, string> = { EASY: 'Ușor', MEDIUM: 'Mediu', HARD: 'Greu' };
+export const DIFFICULTIES = Object.keys(DIFFICULTY_LABELS) as Difficulty[];
+
+/** Opțiunile filtrului „Timp maxim”, în minute. */
+export const TIME_LIMITS: { minutes: number; label: string }[] = [
+  { minutes: 15, label: 'sub 15 min' },
+  { minutes: 30, label: 'sub 30 min' },
+  { minutes: 60, label: 'sub 1 oră' },
+  { minutes: 120, label: 'sub 2 ore' },
+];
 
 export const VISIBILITY_LABELS: Record<Visibility, string> = {
   PUBLIC: 'Publică – o vede toată lumea',
@@ -24,6 +33,61 @@ export const UNIT_LABELS: Record<Unit, string> = {
 
 export const UNITS = Object.keys(UNIT_LABELS) as Unit[];
 export const UNITS_WITHOUT_QUANTITY: Unit[] = ['TO_TASTE', 'PINCH'];
+
+/** În română, numerele întregi terminate în 00 sau în 20–99 cer „de”: „20 de linguri”, „101 linguri”. */
+export function needsDe(n: number): boolean {
+  if (!Number.isInteger(n) || n === 0) return false;
+  const lastTwo = Math.abs(n) % 100;
+  return lastTwo === 0 || lastTwo >= 20;
+}
+
+/** „1 porție”, „4 porții”, „20 de porții”. */
+export function countText(n: number, one: string, many: string): string {
+  return n === 1 ? `1 ${one}` : `${n} ${needsDe(n) ? 'de ' : ''}${many}`;
+}
+
+/** „1 a gătit-o”, „2 au gătit-o” (U9). */
+export function cookedCountText(n: number): string {
+  return `${n} ${n === 1 ? 'a' : 'au'} gătit-o`;
+}
+
+const MAX_MISSING_NAMES = 4;
+
+/** „Ai toate ingredientele” · „Îți lipsește: ardei gras” · „Îți lipsesc 2: ardei gras, usturoi” (U3). */
+export function missingIngredientsText({ missingCount, missing }: Pick<FridgeRecipe, 'missingCount' | 'missing'>): string {
+  if (missingCount === 0) return 'Ai toate ingredientele';
+  const shown = missing.slice(0, MAX_MISSING_NAMES).map((m) => m.name);
+  const rest = missingCount - shown.length;
+  const names = shown.join(', ') + (rest > 0 ? ` și încă ${rest}` : '');
+  return missingCount === 1 ? `Îți lipsește: ${names}` : `Îți lipsesc ${missingCount}: ${names}`;
+}
+
+/** Motivul unei tranzacții de puncte, în istoricul din tabul Progres. */
+export const POINT_REASON_LABELS: Record<PointReason, string> = {
+  COOKED_RECIPE: 'Ai gătit o rețetă',
+  RECIPE_COOKED_BY_OTHER: 'Cineva ți-a gătit rețeta',
+  USEFUL_TIP: 'Sfatul tău a fost marcat util',
+  LIKE_RECEIVED: 'Apreciere primită',
+  CHALLENGE_PARTICIPATION: 'Participare la o provocare',
+  CHALLENGE_WIN: 'Ai câștigat o provocare',
+  ADMIN_ADJUSTMENT: 'Ajustare făcută de echipă',
+};
+
+/** De ce un „Am gătit-o” reușit nu a adus puncte. */
+export const NO_POINTS_REASON_LABELS: Record<NoPointsReason, string> = {
+  OWN_RECIPE: 'Nu primești puncte pentru propria rețetă',
+  ALREADY_REWARDED: 'Ai primit deja puncte pentru rețeta asta',
+  DAILY_LIMIT: 'Ai atins limita de rețete punctate în 24 de ore',
+};
+
+export const BADGE_TIER_LABELS: Record<BadgeTier, string> = { BRONZE: 'bronz', SILVER: 'argint', GOLD: 'aur' };
+
+const DATE_FORMAT = new Intl.DateTimeFormat('ro-RO', { day: 'numeric', month: 'long', year: 'numeric' });
+
+/** „9 decembrie 2026”. */
+export function formatDate(iso: string): string {
+  return DATE_FORMAT.format(new Date(iso));
+}
 
 export function formatMinutes(min: number): string {
   if (min < 60) return `${min} min`;

@@ -1,33 +1,49 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, ElementRef, inject, input, signal, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { Router, RouterLink } from '@angular/router';
+import { MatTabsModule } from '@angular/material/tabs';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
-import type { RecipeIngredient } from '../../core/api/models';
 import { RecipesApi } from '../../core/api/recipes.api';
+import { AuthService } from '../../core/auth/auth.service';
 import { apiErrorMessage } from '../../shared/errors';
-import { DIFFICULTY_LABELS, formatMinutes, UNIT_LABELS } from '../../shared/labels';
+import { rewardMessage } from '../../shared/gamification';
+import { cookedCountText, DIFFICULTY_LABELS, formatMinutes } from '../../shared/labels';
+import { CookedDialog, type CookedDialogData, type CookedDialogResult } from './cooked-dialog';
+import { CookedTab } from './cooked-tab';
+import { HelpTab } from './help-tab';
+import { RecipeIngredients } from './recipe-ingredients';
+import { UsefulTips } from './useful-tips';
+
+/** Taburile de sub rețetă; cel activ stă în URL: ?tab=gatit|ajutor */
+const TABS = ['gatit', 'ajutor'] as const;
 
 /**
- * Pagina rețetei. Urmează în sprinturile viitoare: scalarea porțiilor și unitățile uzuale (U4),
- * tabul „Am gătit-o” (U9), tabul „Ajutor” cu sfatul util fixat sus (U10, U11), modul pas cu pas (U5).
+ * Pagina rețetei: ingredientele cu selectorul de porții (U4, CS5, în recipe-ingredients.ts),
+ * butonul „Am gătit-o” (U9), sfaturile utile fixate sus (U11) și taburile „Am gătit-o” și „Ajutor” (U9–U11).
+ * Urmează: modul pas cu pas (U5).
  */
 @Component({
   selector: 'app-recipe-detail-page',
-  imports: [RouterLink, MatButtonModule, MatIconModule, MatChipsModule, MatProgressSpinnerModule],
+  imports: [
+    RouterLink, MatButtonModule, MatIconModule, MatChipsModule, MatProgressSpinnerModule, MatTabsModule,
+    CookedTab, HelpTab, RecipeIngredients, UsefulTips,
+  ],
   template: `
-    @if (recipe.isLoading()) {
-      <mat-spinner diameter="40" />
-    } @else if (recipe.error()) {
+    @if (recipe.error()) {
       <div class="empty-state">
         <h1>Rețeta nu a fost găsită</h1>
         <a mat-flat-button routerLink="/">Înapoi acasă</a>
       </div>
-    } @else if (recipe.hasValue()) {
+    } @else if (!recipe.hasValue()) {
+      <!-- la reîncărcare (după „Am gătit-o”) rețeta rămâne afișată, fără spinner -->
+      <mat-spinner diameter="40" />
+    } @else {
       @let r = recipe.value();
       @if (r.images.length) {
         <div class="gallery">
@@ -49,9 +65,14 @@ import { DIFFICULTY_LABELS, formatMinutes, UNIT_LABELS } from '../../shared/labe
       <div class="facts">
         <span><mat-icon>schedule</mat-icon>{{ minutes(r.prepMinutes) }}</span>
         <span><mat-icon>signal_cellular_alt</mat-icon>{{ difficulty[r.difficulty] }}</span>
-        <span><mat-icon>group</mat-icon>{{ r.servings }} porții</span>
-        <span><mat-icon>soup_kitchen</mat-icon>{{ r.cookedCount }} au gătit-o</span>
+        <span><mat-icon>soup_kitchen</mat-icon>{{ cookedText(r.cookedCount) }}</span>
       </div>
+
+      @if (canWrite()) {
+        <button mat-flat-button class="cooked-button" (click)="openCooked(r.id, r.title)">
+          <mat-icon>restaurant</mat-icon> Am gătit-o
+        </button>
+      }
 
       <mat-chip-set aria-label="Categorie și tehnici">
         <mat-chip>{{ r.category.name }}</mat-chip>
@@ -74,20 +95,12 @@ import { DIFFICULTY_LABELS, formatMinutes, UNIT_LABELS } from '../../shared/labe
         <p class="description">{{ r.description }}</p>
       }
 
+      @if (r.usefulTips.length) {
+        <app-useful-tips [tips]="r.usefulTips" />
+      }
+
       <div class="columns">
-        <section>
-          <h2>Ingrediente</h2>
-          <ul class="ingredients">
-            @for (i of r.ingredients; track i.ingredientId) {
-              <li>
-                <strong>{{ amount(i) }}</strong> {{ i.name }}
-                @if (i.note) {
-                  <span class="muted">, {{ i.note }}</span>
-                }
-              </li>
-            }
-          </ul>
-        </section>
+        <app-recipe-ingredients [recipe]="r" />
         <section>
           <h2>Mod de preparare</h2>
           <ol class="steps">
@@ -97,6 +110,33 @@ import { DIFFICULTY_LABELS, formatMinutes, UNIT_LABELS } from '../../shared/labe
           </ol>
         </section>
       </div>
+
+      <mat-tab-group
+        #tabs
+        class="community"
+        mat-stretch-tabs="false"
+        [selectedIndex]="tabIndex()"
+        (selectedIndexChange)="selectTab($event)"
+      >
+        <mat-tab [label]="'Am gătit-o (' + r.cookedCount + ')'">
+          <ng-template matTabContent>
+            <app-cooked-tab [recipeId]="r.id" [share]="share()" [version]="cookedVersion()" (changed)="onCookedChanged()" />
+          </ng-template>
+        </mat-tab>
+        <mat-tab [label]="'Ajutor (' + r.helpRequestsCount + ')'">
+          <ng-template matTabContent>
+            <app-help-tab
+              [recipeId]="r.id"
+              [share]="share()"
+              [recipeIsMine]="r.isAuthor"
+              [canWrite]="canWrite()"
+              [version]="helpVersion()"
+              [highlightId]="newHelpRequestId()"
+              (changed)="onHelpChanged()"
+            />
+          </ng-template>
+        </mat-tab>
+      </mat-tab-group>
     }
   `,
   styles: `
@@ -108,24 +148,44 @@ import { DIFFICULTY_LABELS, formatMinutes, UNIT_LABELS } from '../../shared/labe
     .danger { color: var(--mat-sys-error); }
     .description { font: var(--mat-sys-body-large); white-space: pre-line; }
     .columns { display: grid; grid-template-columns: minmax(240px, 1fr) 2fr; gap: 32px; }
-    .ingredients { list-style: none; padding: 0; margin: 0; }
-    .ingredients li { padding: 10px 0; border-bottom: 1px solid var(--mat-sys-outline-variant); font-size: 1.1rem; }
     .steps { padding-left: 24px; margin: 0; }
     .steps li { margin-bottom: 16px; font-size: 1.15rem; line-height: 1.6; }
-    @media (max-width: 720px) { .columns { grid-template-columns: 1fr; gap: 0; } .gallery img { height: 240px; } }
+    .cooked-button { min-height: 48px; margin-bottom: 8px; }
+    .community { margin-top: 32px; }
+    @media (max-width: 720px) { .columns { grid-template-columns: 1fr; gap: 0; } .gallery img { height: 240px; } .cooked-button { width: 100%; } }
   `,
 })
 export class RecipeDetailPage {
   private readonly api = inject(RecipesApi);
+  private readonly auth = inject(AuthService);
+  private readonly dialog = inject(MatDialog);
+  private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly snack = inject(MatSnackBar);
 
   readonly id = input.required<string>();
   /** ?share=<token> pentru rețetele „doar cu link” */
   readonly share = input<string>();
+  /** ?tab=gatit|ajutor */
+  readonly tab = input<string>();
+
+  protected readonly tabIndex = computed(() => Math.max(0, TABS.indexOf(this.tab() as (typeof TABS)[number])));
+  /** cresc ca taburile să-și reîncarce listele */
+  protected readonly cookedVersion = signal(0);
+  protected readonly helpVersion = signal(0);
+  /** cererea creată dintr-un „Nu a ieșit”, evidențiată în tabul Ajutor */
+  protected readonly newHelpRequestId = signal<string | undefined>(undefined);
+  private readonly tabs = viewChild('tabs', { read: ElementRef });
+
+  /** Ca în server (assertCanAct): „Am gătit-o”, cereri și răspunsuri doar pe rețete publice sau ale tale. */
+  protected readonly canWrite = computed(() => {
+    const r = this.recipe.hasValue() ? this.recipe.value() : null;
+    return !!r && r.status === 'VISIBLE' && (r.visibility === 'PUBLIC' || r.isAuthor);
+  });
 
   protected readonly difficulty = DIFFICULTY_LABELS;
   protected readonly minutes = formatMinutes;
+  protected readonly cookedText = cookedCountText;
 
   protected readonly recipe = rxResource({
     params: () => ({ id: this.id(), share: this.share() }),
@@ -139,11 +199,56 @@ export class RecipeDetailPage {
     return r.visibility === 'UNLISTED' && r.shareToken ? `${base}?share=${r.shareToken}` : base;
   });
 
-  protected amount(i: RecipeIngredient): string {
-    const unit = UNIT_LABELS[i.unit];
-    if (i.quantity == null) return unit;
-    const q = Number.isInteger(i.quantity) ? i.quantity : i.quantity.toFixed(1).replace('.', ',');
-    return `${q} ${unit}`;
+  protected selectTab(index: number) {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tab: TABS[index] },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  /** „Am gătit-o”: dacă nu ești logat, te duce la login și te aduce înapoi. */
+  protected openCooked(recipeId: string, recipeTitle: string) {
+    if (!this.auth.isLoggedIn()) {
+      void this.router.navigate(['/login'], { queryParams: { returnUrl: this.router.url } });
+      return;
+    }
+    this.dialog
+      .open<CookedDialog, CookedDialogData, CookedDialogResult>(CookedDialog, {
+        data: { recipeId, recipeTitle },
+        width: '560px',
+        maxWidth: '95vw',
+        autoFocus: 'dialog',
+      })
+      .afterClosed()
+      .subscribe((result) => result && this.afterCooked(result));
+  }
+
+  private afterCooked(result: CookedDialogResult) {
+    this.recipe.reload(); // cookedCount și numărul de cereri
+    if (result.outcome === 'FAILED') {
+      this.newHelpRequestId.set(result.helpRequestId);
+      this.helpVersion.update((v) => v + 1);
+      this.selectTab(1);
+      this.snack.open('Am creat cererea de ajutor. Comunitatea îți poate răspunde aici.', 'OK', { duration: 6000 });
+    } else {
+      this.cookedVersion.update((v) => v + 1);
+      this.selectTab(0);
+      const ref = this.snack.open(rewardMessage(result.reward!), 'Detalii', { duration: 10000 });
+      ref.onAction().subscribe(() => void this.router.navigateByUrl('/puncte'));
+    }
+    this.tabs()?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  protected onCookedChanged() {
+    this.cookedVersion.update((v) => v + 1);
+    this.recipe.reload();
+  }
+
+  protected onHelpChanged() {
+    this.helpVersion.update((v) => v + 1);
+    this.recipe.reload(); // sfaturile fixate și numărul de cereri
   }
 
   protected async copy(link: string) {
