@@ -11,7 +11,7 @@ import type { AuthUser } from '../../middleware/auth.js';
 import type { Difficulty, Rank } from '../../generated/prisma/enums.js';
 import { LIMITS, POINTS, RANKS } from '../gamification/rules.js';
 import { award, checkTechniqueBadges, lockUsers, revokeBySource, type Tx } from '../gamification/service.js';
-import { assertCanView } from '../recipes/service.js';
+import { assertCanAct, assertCanView } from '../recipes/service.js';
 import type { CookedInput, CookLogsQuery } from './schemas.js';
 import { cookLogInclude, toCookLog, type CookLogDto } from './serializers.js';
 import type { z } from 'zod';
@@ -46,9 +46,7 @@ export async function logCook(
     where: { id: recipeId },
     select: { id: true, authorId: true, difficulty: true, status: true, visibility: true, techniques: { select: { techniqueId: true } } },
   });
-  if (!recipe || recipe.status !== 'VISIBLE' || (recipe.visibility !== 'PUBLIC' && recipe.authorId !== userId)) {
-    throw notFound('Rețeta nu există');
-  }
+  assertCanAct(recipe, userId);
 
   // Fișierul se salvează înaintea tranzacției (stocarea nu e tranzacțională) și se șterge dacă tranzacția eșuează.
   const stored = file ? await storage.save(file, 'cooked') : null;

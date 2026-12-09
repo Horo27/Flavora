@@ -14,12 +14,26 @@ import {
   toFridgeRecipe,
   toRecipeDetail,
   toRecipeSummary,
+  toUsefulTip,
+  USEFUL_TIPS_ON_RECIPE,
+  usefulTipSelect,
   type FridgeRecipe,
   type MissingIngredient,
   type RecipeSummary,
 } from './serializers.js';
 
 export const MAX_IMAGES_PER_RECIPE = 6;
+
+/** Sfaturile utile fixate sus pe rețetă (U11): cele mai recent marcate, din cererile și răspunsurile vizibile. */
+async function usefulTipsFor(recipeId: string) {
+  const rows = await prisma.helpAnswer.findMany({
+    where: { isUsefulTip: true, status: 'VISIBLE', helpRequest: { recipeId, status: 'VISIBLE' } },
+    orderBy: [{ markedUsefulAt: 'desc' }, { id: 'desc' }],
+    take: USEFUL_TIPS_ON_RECIPE,
+    select: usefulTipSelect,
+  });
+  return rows.map(toUsefulTip);
+}
 
 const newShareToken = () => randomBytes(16).toString('base64url');
 
@@ -71,7 +85,7 @@ export async function createRecipe(authorId: string, input: CreateRecipeInput) {
     },
     include: recipeDetailInclude,
   });
-  return toRecipeDetail(recipe, authorId);
+  return toRecipeDetail(recipe, authorId, []); // rețetă nouă: încă nu are sfaturi
 }
 
 async function loadOwned(recipeId: string, user: AuthUser, opts: { allowAdmin?: boolean } = {}) {
@@ -103,7 +117,7 @@ export async function updateRecipe(recipeId: string, user: AuthUser, input: Upda
   if (techniqueIds) data.techniques = { deleteMany: {}, create: nestedTechniques(techniqueIds) };
 
   const updated = await prisma.recipe.update({ where: { id: recipeId }, data, include: recipeDetailInclude });
-  return toRecipeDetail(updated, user.id);
+  return toRecipeDetail(updated, user.id, await usefulTipsFor(recipeId));
 }
 
 /**
@@ -132,10 +146,23 @@ export function assertCanView(recipe: Viewable | null, viewer: AuthUser | undefi
   }
 }
 
+/**
+ * Pe ce rețete poate un utilizator să scrie („Am gătit-o”, cerere de ajutor, răspuns):
+ * vizibile și publice, sau ale lui. Pe rețetele nelistate citește doar cine are linkul.
+ */
+export function assertCanAct(
+  recipe: { authorId: string; status: string; visibility: string } | null,
+  userId: string,
+): asserts recipe {
+  if (!recipe || recipe.status !== 'VISIBLE' || (recipe.visibility !== 'PUBLIC' && recipe.authorId !== userId)) {
+    throw notFound('Rețeta nu există');
+  }
+}
+
 export async function getRecipe(recipeId: string, viewer: AuthUser | undefined, shareToken?: string) {
   const recipe = await prisma.recipe.findUnique({ where: { id: recipeId }, include: recipeDetailInclude });
   assertCanView(recipe, viewer, shareToken);
-  return toRecipeDetail(recipe, viewer?.id);
+  return toRecipeDetail(recipe, viewer?.id, await usefulTipsFor(recipeId));
 }
 
 const ORDER: Record<z.infer<typeof ListRecipesQuery>['sort'], Prisma.RecipeOrderByWithRelationInput[]> = {

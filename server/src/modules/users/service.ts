@@ -46,6 +46,10 @@ export async function deleteAccount(userId: string, password: string) {
     where: { userId, photoStorageId: { not: null } },
     select: { photoStorageId: true },
   });
+  const helpPhotos = await prisma.helpRequest.findMany({
+    where: { userId, photoStorageId: { not: null } },
+    select: { photoStorageId: true },
+  });
   // rețetele altora la care contoarele trebuie recalculate
   const likedRecipeIds = (await prisma.like.findMany({ where: { userId }, select: { recipeId: true } })).map((l) => l.recipeId);
   const cookedRecipeIds = (await prisma.cookLog.findMany({ where: { userId }, select: { recipeId: true } })).map((c) => c.recipeId);
@@ -90,7 +94,11 @@ export async function deleteAccount(userId: string, password: string) {
   });
 
   // Fișierele se șterg după tranzacție; o eroare de stocare nu trebuie să blocheze ștergerea contului.
-  const files = [...images.map((i) => i.storageId), ...cookPhotos.map((c) => c.photoStorageId!)];
+  const files = [
+    ...images.map((i) => i.storageId),
+    ...cookPhotos.map((c) => c.photoStorageId!),
+    ...helpPhotos.map((h) => h.photoStorageId!),
+  ];
   await Promise.allSettled(files.map((id) => storage.remove(id)));
 }
 
