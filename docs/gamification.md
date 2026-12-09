@@ -44,10 +44,19 @@ Fiecare tehnică (Prăjire, Coacere, Frământare etc.) are trei niveluri de ins
 
 Insignele sunt deja create în baza de date de seed (tabela `Badge`, `kind = TECHNIQUE`).
 
-## Cum se implementează (Sprint 3)
+Cum se numără:
 
-- Fiecare acordare de puncte e un rând în **`PointTransaction`** (registru). `User.points` e doar un cache.
-- Retragerea punctelor setează `revokedAt` pe tranzacții și recalculează `User.points` și `User.rank`.
-- Câmpurile `sourceType` și `sourceId` leagă tranzacția de obiectul care a generat-o (`CookLog`, `HelpAnswer`, `Challenge`), ca retragerea să le poată găsi.
+- Se numără **rețete distincte**: aceeași rețetă gătită de mai multe ori contează o singură dată.
+- **Rețetele tale nu se numără**, la fel ca la puncte.
+- Contează doar „Am gătit-o” reușite (`SUCCESS`) și vizibile.
+- **Insignele nu se retrag.** Dacă ștergi ulterior un „Am gătit-o”, punctele lui se retrag, dar insigna obținută rămâne. Tabul Progres arată numărul curent de rețete, deci poți avea, de exemplu, argintul cu doar 4 rețete numărate.
+
+## Cum se implementează
+
+Codul e în `server/src/modules/gamification/`: `service.ts` (registrul și insignele), `progress.ts` (tabul Progres), `routes.ts` (`GET /gamification/rules`).
+
+- Fiecare acordare de puncte e un rând în **`PointTransaction`** (registru). `User.points` și `User.rank` sunt doar un cache, recalculat din registru (`recomputeUser`) după fiecare acordare sau retragere.
+- Retragerea punctelor (`revokeBySource`) setează `revokedAt` pe tranzacții și recalculează fiecare utilizator afectat.
+- Câmpurile `sourceType` și `sourceId` leagă tranzacția de obiectul care a generat-o, ca retragerea să le poată găsi. Valori: `'CookLog'`, `'HelpAnswer'` și `'Seed'` (punctele de start ale conturilor demo, ca ajustare `ADMIN_ADJUSTMENT`, ca registrul să fie egal cu punctele din seed).
 - `grantedById` reține cine a acordat punctele, pentru limita de 3 sfaturi utile pe lună pentru aceeași pereche autor–utilizator.
-- Serviciul propus: `server/src/modules/gamification/service.ts`, cu `award(...)`, `revokeBySource(...)`, `recomputeUser(...)` și `checkTechniqueBadges(...)`, toate apelate în aceeași tranzacție cu acțiunea care le declanșează.
+- Toate funcțiile din `service.ts` (`award`, `revokeBySource`, `recomputeUser`, `checkTechniqueBadges`) primesc clientul tranzacției și se apelează în aceeași tranzacție cu acțiunea care le declanșează. `recomputeUser` blochează rândul utilizatorului (`SELECT … FOR UPDATE`), ca două acordări simultane să nu-și suprascrie suma; `lockUser` face același lucru înainte de verificarea unei limite.

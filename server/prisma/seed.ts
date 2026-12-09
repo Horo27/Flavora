@@ -7,7 +7,8 @@
 import argon2 from 'argon2';
 import { prisma } from '../src/lib/prisma.js';
 import { slugify } from '../src/lib/slug.js';
-import { TECHNIQUE_BADGE_THRESHOLDS } from '../src/modules/gamification/rules.js';
+import { rankForPoints, TECHNIQUE_BADGE_THRESHOLDS } from '../src/modules/gamification/rules.js';
+import { award } from '../src/modules/gamification/service.js';
 import type { Difficulty, Role, Unit } from '../src/generated/prisma/enums.js';
 
 export const DEMO_PASSWORD = 'Flavora2026';
@@ -239,13 +240,22 @@ async function main() {
         bio: u.bio || null,
         role: u.role,
         points: u.points,
-        rank: u.points >= 2000 ? 'BUCATAR_SEF' : u.points >= 800 ? 'SOUS_CHEF' : u.points >= 300 ? 'BUCATAR' : u.points >= 100 ? 'AJUTOR_DE_BUCATAR' : 'INCEPATOR',
+        rank: rankForPoints(u.points),
         passwordHash,
         birthDate: new Date('2000-01-01T00:00:00Z'),
         gdprConsentAt: new Date(),
       },
     });
     userIds[u.username] = user.id;
+
+    // Punctele de start ale personajelor intră în registru ca ajustare, ca User.points (cache)
+    // să fie egal cu suma tranzacțiilor. Fără ea, primul recalcul i-ar aduce la 0.
+    const seeded = await prisma.pointTransaction.findFirst({ where: { userId: user.id, sourceType: 'Seed' } });
+    if (u.points > 0 && !seeded) {
+      await prisma.$transaction((tx) =>
+        award(tx, { userId: user.id, amount: u.points, reason: 'ADMIN_ADJUSTMENT', sourceType: 'Seed', sourceId: user.id }),
+      );
+    }
   }
 
   const categories = Object.fromEntries((await prisma.category.findMany()).map((c) => [c.name, c.id]));
