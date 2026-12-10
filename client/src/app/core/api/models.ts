@@ -450,3 +450,31 @@ export interface AuditEntry {
 export interface ApiErrorBody {
   error: { code: string; message: string; details?: Record<string, string[]> | unknown };
 }
+
+// ───────────── Notificări (U15): notifications/ în server ─────────────
+
+export type NotificationType =
+  | 'COMMENT'
+  | 'HELP_REQUEST'
+  | 'HELP_ANSWER'
+  | 'USEFUL_TIP'
+  | 'BADGE'
+  | 'RANK_UP'
+  | 'REPORT_DECISION'
+  | 'CHALLENGE'
+  | 'FOLLOW'
+  | 'NEW_RECIPE';
+
+export interface AppNotification {
+  id: string;
+  type: NotificationType;
+  message: string;
+  /** o rută din client, ex. /recipes/<id>?tab=comentarii; null dacă ținta nu se mai poate deschide */
+  link: string | null;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface NotificationsPage extends Paginated<AppNotification> {
+  unreadCount: number;
+}

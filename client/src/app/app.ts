@@ -4,14 +4,16 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from './core/auth/auth.service';
+import { NotificationBell } from './features/notifications/notification-bell';
 
 /**
  * Shell-ul aplicației: bară sus pe desktop, navigare jos pe telefon (Q2).
  * Linkurile: Acasă, Caută, Publică, Profil – ca în scenariile de utilizare; Moderare doar pentru Influenceri și administratori, Admin doar pentru administratori.
+ * Clopoțelul notificărilor (U15) stă în bara de sus, vizibilă și pe telefon, ca navigarea de jos să nu aibă 7 linkuri.
  */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, MatButtonModule, MatIconModule, MatMenuModule],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, MatButtonModule, MatIconModule, MatMenuModule, NotificationBell],
   template: `
     <header class="topbar">
       <a routerLink="/" class="logo">Flavora</a>
@@ -23,6 +25,7 @@ import { AuthService } from './core/auth/auth.service';
         }
       </nav>
       @if (auth.user(); as user) {
+        <app-notification-bell />
         <button mat-icon-button [matMenuTriggerFor]="menu" aria-label="Meniul contului">
           @if (user.avatarUrl) {
             <img class="avatar" [src]="user.avatarUrl" alt="" />
@@ -32,6 +35,7 @@ import { AuthService } from './core/auth/auth.service';
         </button>
         <mat-menu #menu="matMenu">
           <a mat-menu-item [routerLink]="['/u', user.username]"><mat-icon>person</mat-icon> Profilul meu</a>
+          <a mat-menu-item routerLink="/notificari"><mat-icon>notifications</mat-icon> Notificări</a>
           <a mat-menu-item routerLink="/settings"><mat-icon>settings</mat-icon> Setări cont</a>
           <button mat-menu-item (click)="auth.logout()"><mat-icon>logout</mat-icon> Ieșire</button>
         </mat-menu>

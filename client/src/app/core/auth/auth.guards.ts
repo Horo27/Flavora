@@ -20,3 +20,13 @@ export const roleGuard =
     const role = inject(AuthService).user()?.role;
     return (role && roles.includes(role)) || inject(Router).createUrlTree(['/']);
   };
+
+/**
+ * /profil → profilul propriu, cu aceiași parametri (ex. ?tab=progres). Notificările folosesc /profil,
+ * ca linkul să rămână valid și după schimbarea numelui de utilizator.
+ */
+export const ownProfileRedirect: CanActivateFn = (route) => {
+  const username = inject(AuthService).user()?.username;
+  const router = inject(Router);
+  return username ? router.createUrlTree(['/u', username], { queryParams: route.queryParams }) : router.createUrlTree(['/']);
+};
