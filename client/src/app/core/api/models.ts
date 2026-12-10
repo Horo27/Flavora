@@ -39,6 +39,8 @@ export interface UserProfile extends PublicUser {
   recipesCount: number;
   followersCount: number;
   followingCount: number;
+  /** false pentru vizitatori și pe profilul propriu (U8) */
+  followedByMe: boolean;
   badges: Badge[];
 }
 
@@ -477,4 +479,23 @@ export interface AppNotification {
 
 export interface NotificationsPage extends Paginated<AppNotification> {
   unreadCount: number;
+}
+
+// ───────────── Urmărire și flux (U8): follows/ în server ─────────────
+
+export interface FollowResult {
+  following: boolean;
+  followersCount: number;
+}
+
+/** O rețetă publică nouă sau un „Am gătit-o” reușit, de la cineva pe care îl urmărești. */
+export type FeedItem =
+  | { kind: 'RECIPE'; id: string; createdAt: string; recipe: RecipeSummary }
+  | { kind: 'COOKED'; id: string; createdAt: string; recipe: RecipeSummary; cookLog: CookLog };
+
+export interface FeedPage {
+  items: FeedItem[];
+  /** null când nu mai sunt elemente */
+  nextCursor: string | null;
+  followingCount: number;
 }
