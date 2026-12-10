@@ -29,7 +29,7 @@ const MENU_SIZE = 5;
       (menuOpened)="opened.set(opened() + 1)"
       [attr.aria-label]="label()"
     >
-      <mat-icon [matBadge]="badge()" [matBadgeHidden]="!badge()" matBadgeSize="small" aria-hidden="false">notifications</mat-icon>
+      <mat-icon [matBadge]="badge()" [matBadgeHidden]="!badge()" aria-hidden="false">notifications</mat-icon>
     </button>
     <mat-menu #menu="matMenu" xPosition="before" class="notification-menu">
       <ng-template matMenuContent>
