@@ -49,7 +49,7 @@ export const REPORT_PRIORITY = {
   trustedReporterMinRank: 'BUCATAR' satisfies Rank,
 } as const;
 
-const rankIndex = (rank: Rank) => RANKS.findIndex((r) => r.rank === rank);
+export const rankIndex = (rank: Rank) => RANKS.findIndex((r) => r.rank === rank);
 
 export function reportPriority(reason: ReportReason, reporterRank: Rank): number {
   const trusted = rankIndex(reporterRank) >= rankIndex(REPORT_PRIORITY.trustedReporterMinRank);

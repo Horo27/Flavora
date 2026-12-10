@@ -12,6 +12,9 @@ import type { AuthUser } from '../../middleware/auth.js';
 import type { Difficulty, Rank } from '../../generated/prisma/enums.js';
 import { LIMITS, POINTS, RANKS } from '../gamification/rules.js';
 import { award, checkTechniqueBadges, lockUsers, revokeBySource, type Tx } from '../gamification/service.js';
+import { notifyHelpRequest } from '../help/service.js';
+import { badgeMessage, links } from '../notifications/messages.js';
+import { notify } from '../notifications/service.js';
 import { assertCanAct, assertCanView } from '../recipes/service.js';
 import type { CookedInput, CookLogsQuery } from './schemas.js';
 import { cookLogInclude, toCookLog, type CookLogDto } from './serializers.js';
@@ -42,7 +45,7 @@ export async function logCook(
 
   const recipe = await prisma.recipe.findUnique({
     where: { id: recipeId },
-    select: { id: true, authorId: true, difficulty: true, status: true, visibility: true, techniques: { select: { techniqueId: true } } },
+    select: { id: true, authorId: true, title: true, difficulty: true, status: true, visibility: true, techniques: { select: { techniqueId: true } } },
   });
   assertCanAct(recipe, userId);
 
@@ -72,6 +75,7 @@ export async function logCook(
           data: { recipeId, userId, cookLogId: log.id, description: input.note!, photoUrl: log.photoUrl },
           select: { id: true },
         });
+        await notifyHelpRequest(tx, { id: help.id, recipeId, description: input.note! }, recipe, userId);
         return { cookLog: toCookLog(log), helpRequestId: help.id };
       }
 
@@ -110,6 +114,7 @@ async function rewardCook(tx: Tx, recipe: CookedRecipe, userId: string, cookLogI
 
   const badges = await checkTechniqueBadges(tx, userId, recipe.techniques.map((t) => t.techniqueId));
   reward.badges = badges.map(({ id, name }) => ({ id, name }));
+  await notify(tx, badges.map((b) => ({ userId, type: 'BADGE' as const, message: badgeMessage(b.name), link: links.progress() })));
   return reward;
 }
 

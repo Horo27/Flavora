@@ -239,7 +239,8 @@ describe('Coada de moderare (M1, M2)', () => {
     await decide(mod.token, reportId, { action: 'HIDE', justification: JUSTIFICATION }).expect(400);
     await decide(mod.token, reportId, { action: 'KEEP', justification: JUSTIFICATION }).expect(200);
     expect(await prisma.notification.count({ where: { userId: reader.user.id } })).toBe(0);
-    expect(await prisma.notification.count({ where: { userId: author.user.id } })).toBe(1);
+    // autorul rețetei a primit și notificarea comentariului (U15); de la decizie, una singură
+    expect(await prisma.notification.count({ where: { userId: author.user.id, type: 'REPORT_DECISION' } })).toBe(1);
   });
 
   it('două decizii simultane pe aceeași țintă: doar una trece, punctele se retrag o singură dată', async () => {
