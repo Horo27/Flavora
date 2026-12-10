@@ -8,7 +8,9 @@
  */
 import { Prisma } from '../../generated/prisma/client.js';
 import type { PointReason, Rank } from '../../generated/prisma/enums.js';
-import { rankForPoints } from './rules.js';
+import { links, rankUpMessage } from '../notifications/messages.js';
+import { notify } from '../notifications/service.js';
+import { rankForPoints, rankIndex } from './rules.js';
 
 export type Tx = Prisma.TransactionClient;
 
@@ -67,6 +69,7 @@ export async function award(tx: Tx, input: AwardInput): Promise<UserStanding> {
   // Rețetele publice ale unui cont șters rămân (Varianta B), dar contul nu mai primește puncte pentru ele.
   const target = await tx.user.findUniqueOrThrow({ where: { id: input.userId }, select: { deletedAt: true, points: true, rank: true } });
   if (target.deletedAt) return { points: target.points, rank: target.rank, rankChanged: false };
+  const rankBefore = target.rank;
   await tx.pointTransaction.create({
     data: {
       userId: input.userId,
@@ -77,7 +80,12 @@ export async function award(tx: Tx, input: AwardInput): Promise<UserStanding> {
       grantedById: input.grantedById ?? null,
     },
   });
-  return recomputeUser(tx, input.userId);
+  const standing = await recomputeUser(tx, input.userId);
+  // Un rang nou se anunță (U15); punctele de start din seed nu, contul pornește direct cu rangul lor.
+  if (rankIndex(standing.rank) > rankIndex(rankBefore) && input.sourceType !== 'Seed') {
+    await notify(tx, [{ userId: input.userId, type: 'RANK_UP', message: rankUpMessage(standing.rank), link: links.progress() }]);
+  }
+  return standing;
 }
 
 /**

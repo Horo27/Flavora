@@ -53,8 +53,8 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
 }
 
 /**
- * Ca requireAuth, dar lasă și conturile suspendate. Doar pentru ștergerea contului:
- * dreptul la ștergerea datelor (GDPR, U1) nu se suspendă.
+ * Ca requireAuth, dar lasă și conturile suspendate. Doar pentru ștergerea contului (dreptul la
+ * ștergerea datelor, GDPR, U1, nu se suspendă) și pentru marcarea notificărilor ca citite (U15).
  */
 export async function requireAuthAllowSuspended(req: Request, _res: Response, next: NextFunction) {
   const user = await resolveUser(req);

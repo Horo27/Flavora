@@ -1,17 +1,21 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTabsModule } from '@angular/material/tabs';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
+import { FollowsApi } from '../../core/api/follows.api';
+import type { UserProfile } from '../../core/api/models';
 import { RecipesApi } from '../../core/api/recipes.api';
 import { UsersApi } from '../../core/api/users.api';
 import { AuthService } from '../../core/auth/auth.service';
 import { pointsText } from '../../shared/gamification';
+import { apiErrorMessage } from '../../shared/errors';
 import { countText } from '../../shared/labels';
 import { RecipeCard } from '../../shared/recipe-card';
 import { ReportMenu } from '../../shared/report-menu';
@@ -23,7 +27,7 @@ const TABS = ['retete', 'colectii', 'progres'] as const;
 
 /**
  * Profilul unui utilizator. Pe profilul propriu, taburile „Colecții” (U7) și „Progres” (U12): puncte,
- * rang următor, insigne pe tehnici și istoricul punctelor. Sprint 5 adaugă butonul „Urmărește” (U8).
+ * rang următor, insigne pe tehnici și istoricul punctelor. Pe profilul altcuiva, butonul „Urmărește” (U8).
  */
 @Component({
   selector: 'app-profile-page',
@@ -53,9 +57,22 @@ const TABS = ['retete', 'colectii', 'progres'] as const;
           @if (p.bio) {
             <p>{{ p.bio }}</p>
           }
-          <p class="muted">{{ count(p.recipesCount, 'rețetă publică', 'rețete publice') }} · {{ count(p.followersCount, 'urmăritor', 'urmăritori') }}</p>
+          <p class="muted">
+            {{ count(p.recipesCount, 'rețetă publică', 'rețete publice') }} · {{ count(followers(), 'urmăritor', 'urmăritori') }} ·
+            urmărește {{ p.followingCount }}
+          </p>
           @if (isMe()) {
             <a mat-stroked-button routerLink="/settings"><mat-icon>settings</mat-icon> Setări cont</a>
+          } @else if (!auth.isLoggedIn()) {
+            <a mat-flat-button routerLink="/login" [queryParams]="{ returnUrl: router.url }"><mat-icon>person_add</mat-icon> Urmărește</a>
+          } @else if (followed()) {
+            <button mat-stroked-button class="follow" (click)="toggleFollow(p)" [disabled]="followBusy()" aria-pressed="true">
+              <mat-icon>check</mat-icon> Urmărești
+            </button>
+          } @else {
+            <button mat-flat-button class="follow" (click)="toggleFollow(p)" [disabled]="followBusy()" aria-pressed="false">
+              <mat-icon>person_add</mat-icon> Urmărește
+            </button>
           }
         </div>
       </section>
@@ -107,6 +124,7 @@ const TABS = ['retete', 'colectii', 'progres'] as const;
     .avatar { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
     .placeholder { display: grid; place-items: center; background: var(--mat-sys-secondary-container); }
     .tabs { margin-top: 24px; }
+    .follow, .header a[mat-flat-button] { min-height: 44px; }
     .tab-body { padding-top: 16px; }
     @media (max-width: 720px) { .header { flex-direction: column; align-items: center; text-align: center; } .name-row { justify-content: center; } }
   `,
@@ -114,9 +132,11 @@ const TABS = ['retete', 'colectii', 'progres'] as const;
 export class ProfilePage {
   private readonly users = inject(UsersApi);
   private readonly recipesApi = inject(RecipesApi);
-  private readonly auth = inject(AuthService);
+  private readonly followsApi = inject(FollowsApi);
+  private readonly snack = inject(MatSnackBar);
+  protected readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
+  protected readonly router = inject(Router);
 
   readonly username = input.required<string>();
   protected readonly pts = pointsText;
@@ -139,6 +159,32 @@ export class ProfilePage {
     params: () => this.username(),
     stream: ({ params }) => this.users.profile(params).pipe(map((r) => r.user)),
   });
+
+  /** Urmărirea (U8) se schimbă optimist, apoi se aliniază cu răspunsul serverului. */
+  protected readonly followed = linkedSignal(() => this.profile.hasValue() && this.profile.value().followedByMe);
+  protected readonly followers = linkedSignal(() => (this.profile.hasValue() ? this.profile.value().followersCount : 0));
+  protected readonly followBusy = signal(false);
+
+  protected toggleFollow(p: UserProfile) {
+    const next = !this.followed();
+    this.followed.set(next);
+    this.followers.update((n) => Math.max(0, n + (next ? 1 : -1)));
+    this.followBusy.set(true);
+    (next ? this.followsApi.follow(p.id) : this.followsApi.unfollow(p.id)).subscribe({
+      next: (r) => {
+        this.followed.set(r.following);
+        this.followers.set(r.followersCount);
+        this.followBusy.set(false);
+        if (r.following) this.snack.open(`Gata! Ce publică și ce gătește ${p.displayName} apare acum pe Acasă, în fluxul tău.`, undefined, { duration: 4000 });
+      },
+      error: (err) => {
+        this.followed.set(!next);
+        this.followers.update((n) => Math.max(0, n + (next ? -1 : 1)));
+        this.followBusy.set(false);
+        this.snack.open(apiErrorMessage(err), 'OK');
+      },
+    });
+  }
 
   /** Pe profilul propriu apar și rețetele private / doar cu link. */
   protected readonly recipes = rxResource({

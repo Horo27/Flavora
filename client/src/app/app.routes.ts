@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, guestGuard, roleGuard } from './core/auth/auth.guards';
+import { authGuard, guestGuard, ownProfileRedirect, roleGuard } from './core/auth/auth.guards';
 
 // Componentele se încarcă la cerere (lazy), ca pagina inițială să fie mică pe date mobile (Q6).
 export const routes: Routes = [
@@ -12,6 +12,9 @@ export const routes: Routes = [
   { path: 'recipes/:id', title: 'Rețetă – Flavora', loadComponent: () => import('./features/recipes/recipe-detail-page').then((m) => m.RecipeDetailPage) },
   { path: 'u/:username', title: 'Profil – Flavora', loadComponent: () => import('./features/profile/profile-page').then((m) => m.ProfilePage) },
   { path: 'colectii/:id', title: 'Colecție – Flavora', canActivate: [authGuard], loadComponent: () => import('./features/collections/collection-page').then((m) => m.CollectionPage) },
+  { path: 'notificari', title: 'Notificări – Flavora', canActivate: [authGuard], loadComponent: () => import('./features/notifications/notifications-page').then((m) => m.NotificationsPage) },
+  // linkul din notificările de insignă și rang: /profil?tab=progres → /u/<username>?tab=progres
+  { path: 'profil', canActivate: [authGuard, ownProfileRedirect], children: [] },
   { path: 'puncte', title: 'Cum funcționează punctele – Flavora', loadComponent: () => import('./features/gamification/points-page').then((m) => m.PointsPage) },
   { path: 'moderare', title: 'Moderare – Flavora', canActivate: [authGuard, roleGuard('INFLUENCER', 'ADMIN')], loadComponent: () => import('./features/moderation/moderation-page').then((m) => m.ModerationPage) },
   { path: 'admin', title: 'Administrare – Flavora', canActivate: [authGuard, roleGuard('ADMIN')], loadComponent: () => import('./features/admin/admin-page').then((m) => m.AdminPage) },

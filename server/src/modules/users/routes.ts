@@ -1,11 +1,12 @@
 import { Router } from 'express';
-import { requireAuth, requireAuthAllowSuspended } from '../../middleware/auth.js';
+import { optionalAuth, requireAuth, requireAuthAllowSuspended } from '../../middleware/auth.js';
 import { badRequest } from '../../lib/errors.js';
 import { assertImageSignature, imageUpload } from '../../lib/upload.js';
 import { ChangePasswordBody, DeleteAccountBody, UpdateProfileBody } from './schemas.js';
 import { toPrivateUser, toPublicUser } from './serializers.js';
 import * as users from './service.js';
 import { REFRESH_COOKIE } from '../auth/routes.js';
+import { isFollowing } from '../follows/service.js';
 import { getProgress } from '../gamification/progress.js';
 
 const router = Router();
@@ -40,8 +41,8 @@ router.get('/me/progress', requireAuth, async (req, res) => {
   res.json({ progress: await getProgress(req.user!.id) });
 });
 
-router.get('/:username', async (req, res) => {
-  const u = await users.getPublicProfile(req.params.username);
+router.get('/:username', optionalAuth, async (req, res) => {
+  const u = await users.getPublicProfile(req.params.username as string);
   res.json({
     user: {
       ...toPublicUser(u),
@@ -50,6 +51,8 @@ router.get('/:username', async (req, res) => {
       recipesCount: u._count.recipes,
       followersCount: u._count.followers,
       followingCount: u._count.following,
+      /** false pentru vizitatori și pe profilul propriu (U8) */
+      followedByMe: await isFollowing(req.user?.id, u.id),
       badges: u.badges.map((b) => ({ id: b.badge.id, name: b.badge.name, tier: b.badge.tier, awardedAt: b.awardedAt })),
     },
   });

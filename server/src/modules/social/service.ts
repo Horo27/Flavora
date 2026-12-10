@@ -9,6 +9,8 @@ import { prisma } from '../../lib/prisma.js';
 import type { AuthUser } from '../../middleware/auth.js';
 import { LIMITS, POINTS } from '../gamification/rules.js';
 import { award, likeSourceId, lockUsers, revokeBySource, type Tx } from '../gamification/service.js';
+import { commentMessage, links } from '../notifications/messages.js';
+import { notify } from '../notifications/service.js';
 import { assertCanAct, assertCanView } from '../recipes/service.js';
 import type { z } from 'zod';
 import type { CommentBody, CommentsQuery } from './schemas.js';
@@ -108,9 +110,19 @@ export async function listComments(
   return { items: rows.map(toComment), page: query.page, pageSize: query.pageSize, total };
 }
 
+/** Autorul rețetei primește o notificare (U15), dacă nu își comentează propria rețetă. */
 export async function createComment(recipeId: string, userId: string, input: z.infer<typeof CommentBody>): Promise<CommentDto> {
-  assertCanAct(await prisma.recipe.findUnique({ where: { id: recipeId }, ...recipeAccess }), userId);
-  return toComment(await prisma.comment.create({ data: { recipeId, userId, text: input.text }, include: commentInclude }));
+  const recipe = await prisma.recipe.findUnique({ where: { id: recipeId }, select: { ...recipeAccess.select, title: true } });
+  assertCanAct(recipe, userId);
+  return prisma.$transaction(async (tx) => {
+    const comment = await tx.comment.create({ data: { recipeId, userId, text: input.text }, include: commentInclude });
+    await notify(
+      tx,
+      [{ userId: recipe.authorId, type: 'COMMENT', message: commentMessage(comment.user.displayName, recipe.title, input.text), link: links.comments(recipeId) }],
+      userId,
+    );
+    return toComment(comment);
+  });
 }
 
 /** Doar autorul comentariului; moderatorii folosesc coada de moderare. Ștergerea e logică. */

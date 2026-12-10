@@ -156,7 +156,7 @@ const TABS = ['gatit', 'ajutor', 'comentarii'] as const;
               [recipeIsMine]="r.isAuthor"
               [canWrite]="canWrite()"
               [version]="helpVersion()"
-              [highlightId]="newHelpRequestId()"
+              [highlightId]="newHelpRequestId() ?? cerere()"
               (changed)="onHelpChanged()"
             />
           </ng-template>
@@ -207,6 +207,8 @@ export class RecipeDetailPage {
   readonly share = input<string>();
   /** ?tab=gatit|ajutor|comentarii */
   readonly tab = input<string>();
+  /** ?cerere=<id>: cererea de ajutor evidențiată în tabul Ajutor (linkurile din notificări, U15) */
+  readonly cerere = input<string>();
 
   protected readonly tabIndex = computed(() => Math.max(0, TABS.indexOf(this.tab() as (typeof TABS)[number])));
   /** cresc ca taburile să-și reîncarce listele */

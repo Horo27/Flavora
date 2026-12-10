@@ -6,6 +6,7 @@ import { storage } from '../../lib/storage/index.js';
 import type { Paginated } from '../../lib/pagination.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import type { AuthUser } from '../../middleware/auth.js';
+import { notifyFollowersOfRecipe } from '../follows/service.js';
 import type { z } from 'zod';
 import type { ByIngredientsQuery, CreateRecipeInput, ListRecipesQuery, UpdateRecipeInput } from './schemas.js';
 import {
@@ -73,25 +74,28 @@ const nestedTechniques = (ids: number[]) => [...new Set(ids)].map((techniqueId) 
 
 export async function createRecipe(authorId: string, input: CreateRecipeInput) {
   await assertReferences(input);
-  const recipe = await prisma.recipe.create({
-    data: {
-      authorId,
-      title: input.title,
-      searchTitle: slugify(input.title),
-      description: input.description ?? null,
-      categoryId: input.categoryId,
-      servings: input.servings,
-      prepMinutes: input.prepMinutes,
-      difficulty: input.difficulty,
-      visibility: input.visibility,
-      shareToken: input.visibility === 'UNLISTED' ? newShareToken() : null,
-      ingredients: { create: nestedIngredients(input.ingredients) },
-      steps: { create: nestedSteps(input.steps) },
-      techniques: { create: nestedTechniques(input.techniqueIds) },
-    },
-    include: recipeDetailInclude,
+  return prisma.$transaction(async (tx) => {
+    const recipe = await tx.recipe.create({
+      data: {
+        authorId,
+        title: input.title,
+        searchTitle: slugify(input.title),
+        description: input.description ?? null,
+        categoryId: input.categoryId,
+        servings: input.servings,
+        prepMinutes: input.prepMinutes,
+        difficulty: input.difficulty,
+        visibility: input.visibility,
+        shareToken: input.visibility === 'UNLISTED' ? newShareToken() : null,
+        ingredients: { create: nestedIngredients(input.ingredients) },
+        steps: { create: nestedSteps(input.steps) },
+        techniques: { create: nestedTechniques(input.techniqueIds) },
+      },
+      include: recipeDetailInclude,
+    });
+    if (recipe.visibility === 'PUBLIC') await notifyFollowersOfRecipe(tx, recipe);
+    return toRecipeDetail(recipe, authorId, [], false); // rețetă nouă: încă nu are sfaturi și aprecieri
   });
-  return toRecipeDetail(recipe, authorId, [], false); // rețetă nouă: încă nu are sfaturi și aprecieri
 }
 
 async function loadOwned(recipeId: string, user: AuthUser, opts: { allowAdmin?: boolean } = {}) {
@@ -122,7 +126,12 @@ export async function updateRecipe(recipeId: string, user: AuthUser, input: Upda
   if (steps) data.steps = { deleteMany: {}, create: nestedSteps(steps) };
   if (techniqueIds) data.techniques = { deleteMany: {}, create: nestedTechniques(techniqueIds) };
 
-  const updated = await prisma.recipe.update({ where: { id: recipeId }, data, include: recipeDetailInclude });
+  const updated = await prisma.$transaction(async (tx) => {
+    const row = await tx.recipe.update({ where: { id: recipeId }, data, include: recipeDetailInclude });
+    // o rețetă privată sau „doar cu link” devenită publică își anunță urmăritorii (o singură dată)
+    if (recipe.visibility !== 'PUBLIC' && row.visibility === 'PUBLIC' && row.status === 'VISIBLE') await notifyFollowersOfRecipe(tx, row);
+    return row;
+  });
   return toRecipeDetail(updated, user.id, await usefulTipsFor(recipeId), await isLikedBy(recipeId, user.id));
 }
 
