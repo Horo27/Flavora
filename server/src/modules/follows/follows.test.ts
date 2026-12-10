@@ -164,10 +164,13 @@ describe('Fluxul personalizat (U8)', () => {
     const seen: string[] = [];
     let cursor: string | null = null;
     do {
-      const res = await feed(fan.token, `?limit=3${cursor ? `&cursor=${cursor}` : ''}`).expect(200);
-      expect(res.body.items.length).toBeLessThanOrEqual(3);
-      seen.push(...res.body.items.map((i: Item) => `${i.kind}:${i.id}`));
-      cursor = res.body.nextCursor;
+      const page = (await feed(fan.token, `?limit=3${cursor ? `&cursor=${cursor}` : ''}`).expect(200)).body as {
+        items: Item[];
+        nextCursor: string | null;
+      };
+      expect(page.items.length).toBeLessThanOrEqual(3);
+      seen.push(...page.items.map((i) => `${i.kind}:${i.id}`));
+      cursor = page.nextCursor;
     } while (cursor);
     expect(seen).toEqual(all.map((i) => `${i.kind}:${i.id}`));
 
