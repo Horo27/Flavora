@@ -19,6 +19,8 @@ export const links = {
   comments: (recipeId: string) => `/recipes/${recipeId}?tab=comentarii`,
   helpRequest: (recipeId: string, helpRequestId: string) => `/recipes/${recipeId}?tab=ajutor&cerere=${helpRequestId}`,
   progress: () => '/profil?tab=progres',
+  recipe: (recipeId: string) => `/recipes/${recipeId}`,
+  profile: (username: string) => `/u/${username}`,
 };
 
 export function commentMessage(actor: string, recipeTitle: string, text: string): string {
@@ -46,4 +48,12 @@ export function badgeMessage(badgeName: string): string {
 export function rankUpMessage(rank: Rank): string {
   const r = RANKS.find((x) => x.rank === rank)!;
   return `Ai ajuns la rangul ${r.label}! ${r.unlocks}.`;
+}
+
+export function followMessage(follower: string): string {
+  return `${follower} te urmărește acum. Rețetele și „Am gătit-o”-urile tale îi apar în flux.`;
+}
+
+export function newRecipeMessage(author: string, recipeTitle: string): string {
+  return `${author} a publicat o rețetă nouă: „${recipeTitle}”.`;
 }

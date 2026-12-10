@@ -11,6 +11,7 @@ import authRoutes from './modules/auth/routes.js';
 import collectionRoutes from './modules/collections/routes.js';
 import cookingRoutes from './modules/cooking/routes.js';
 import gamificationRoutes from './modules/gamification/routes.js';
+import followRoutes from './modules/follows/routes.js';
 import helpRoutes from './modules/help/routes.js';
 import moderationRoutes from './modules/moderation/routes.js';
 import notificationRoutes from './modules/notifications/routes.js';
@@ -51,6 +52,7 @@ export function createApp() {
   api.use('/notifications', notificationRoutes);
   api.use('/', cookingRoutes); // /recipes/:id/cooked, /cooked/:id
   api.use('/', helpRoutes); // /recipes/:id/help, /help/:id/answers, /answers/:id/useful
+  api.use('/', followRoutes); // /users/:id/follow, /feed
   api.use('/', socialRoutes); // /recipes/:id/like, /recipes/:id/comments, /comments/:id
   api.use('/', taxonomyRoutes); // /categories, /techniques, /ingredients
 
